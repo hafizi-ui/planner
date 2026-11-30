@@ -235,7 +235,7 @@
       rNoProg: "No programme",
       rGas: "Email & calendar are sent automatically by Google Apps Script",
       rGenerate: "Create rota", rRegen: "Rebuild from start date", rExtend: "Add one more round",
-      rRegenConfirm: function (d) { return "Rebuild the rota from " + d + "? Turns already notified, or starting within 2 days, will not change."; },
+      rRegenConfirm: function (d) { return "Rebuild the rota from " + d + "? A turn already running ends the day before this date. Upcoming turns already notified, or starting within 2 days, stay as they are."; },
       rGenerated: function (n) { return n + (n === 1 ? " turn" : " turns") + " created"; },
       rExtended: function (n) { return n + (n === 1 ? " turn" : " turns") + " added"; },
       rNoMembers: "No one is in the rota yet. Import the staff list (CSV) in Team contacts, then tick who takes turns.",
@@ -474,7 +474,7 @@
       rNoProg: "Tiada program",
       rGas: "Emel & kalendar dihantar automatik oleh Google Apps Script",
       rGenerate: "Jana jadual", rRegen: "Jana semula dari tarikh mula", rExtend: "Sambung satu pusingan",
-      rRegenConfirm: function (d) { return "Jana semula giliran mulai " + d + "? Giliran yang sudah dimaklumkan, atau bermula dalam 2 hari, tidak akan berubah."; },
+      rRegenConfirm: function (d) { return "Jana semula giliran mulai " + d + "? Giliran yang sedang berjalan akan tamat sehari sebelum tarikh ini. Giliran akan datang yang sudah dimaklumkan, atau bermula dalam 2 hari, tidak berubah."; },
       rGenerated: function (n) { return n + " giliran dijana"; },
       rExtended: function (n) { return n + " giliran ditambah"; },
       rNoMembers: "Belum ada ahli dalam giliran. Import senarai staf (CSV) di Kenalan jabatan, kemudian tanda siapa yang terlibat.",
@@ -2046,7 +2046,16 @@
     if (!members.length) return -1;
     var today = todayISO(), before = [], keptAfter = [];
     rota.entries = rota.entries.filter(function (e) {
-      if (e.start < start) { before.push(e); return true; }
+      if (e.start < start) {
+        // A turn still running on the new start date ends on the last working day before it
+        if (e.end >= start) {
+          var end = addDays(start, -1);
+          while (end > e.start && !isWorkday(end)) end = addDays(end, -1);
+          e.end = end;
+          Object.keys(e.days || {}).forEach(function (d) { if (d > end) delete e.days[d]; });
+        }
+        before.push(e); return true;
+      }
       if (isLocked(e, today)) { keptAfter.push(e); return true; }
       return false;
     });
