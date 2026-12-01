@@ -511,3 +511,5 @@ h3.ins-h { font: 800 16px/1.3 var(--font-body); margin: 4px 0 10px; }
   .p-foot { margin: 10pt 0 0; font-size: 8pt; }
 }
 @page rota { size: A4; margin: 14mm; }
+.card-auto .checks { margin: 0; }
+.card-auto .checks li { border-top: 0; padding: 0; }

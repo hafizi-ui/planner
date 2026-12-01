@@ -20,14 +20,16 @@ Dalam panduan ini, **"anda" bermaksud pentadbir**, kecuali disebut SU. Jika SU s
 | Bila | Apa skrip buat | Siapa terima |
 |---|---|---|
 | **2 hari sebelum giliran**, sekitar 7 pagi (termasuk Sabtu dan Ahad). Contoh: giliran bermula Isnin, notis dihantar Sabtu. | Emel *"Giliran Last Man Out (MQS): ..."* dan **jemputan Google Calendar** (waktu bertugas setiap hari bekerja dalam giliran itu; lalai 18:00–18:15) | Pegawai bertugas |
+| **Setiap hari bertugas**, sekitar 7 pagi | Emel *"Hari ini: Pegawai Last Man Out (MQS), ..."* dengan senarai semak dan pautan Selesai | Pegawai bertugas |
 | **Hari pertama giliran**, sekitar 7 pagi | Emel dengan butang **Buka WhatsApp untuk (nama pegawai)** | SU |
 | **7 hari sebelum giliran**, jika pegawai itu tiada emel dalam Sheet | Amaran, supaya emelnya sempat diisi | Pentadbir |
-| **Setiap hari bertugas, selepas tugas** (jika **butang Selesai** dipasang, Langkah 11) | 18:15: peringatan jika pegawai belum menekan Selesai. 18:30: amaran jika masih belum | Pegawai (peringatan); Ketua Jabatan, salinan kepada SU dan pentadbir (amaran) |
+| **Setiap hari bertugas, selepas tugas** (jika **butang Selesai** dipasang, Langkah 11) | 18:15: peringatan jika pegawai belum menekan Selesai. 18:30: amaran jika masih belum | Pegawai (peringatan); Ketua Jabatan, salinan kepada SU, pentadbir dan pegawai itu (amaran) |
 | Bila ada masalah (tiada emel, kuota, ralat, jemputan dibatalkan) | Emel laporan (hanya apabila ada masalah, sekali bagi setiap masalah) dan lajur **Catatan skrip** dalam Sheet | Pentadbir |
 
 - Skrip berjalan sendiri setiap pagi antara 7 dan 8 pagi (waktu Malaysia). Komputer atau telefon sesiapa tidak perlu dibuka.
 - Emel dihantar daripada akaun pentadbir atas nama **JPPP Smart Planner**, dan ditandatangani *"JPPP Smart Planner, Jabatan Pengurusan Perniagaan & Perakaunan, KPTM Kuantan"*. Jika pegawai membalas (contoh: bercuti atau berkursus), balasan sampai kepada **SU**.
-- Jika skrip terlepas satu pagi, ia menghantar keesokan harinya, asalkan giliran belum bermula.
+- Jika larian 7 pagi terlepas (contohnya jadual automatik hilang), semakan 10 minit membuat kerja pagi itu sendiri mulai 8:05 pagi pada hari yang sama. Notis 2 hari sebelum dihantar selagi giliran belum bermula.
+- **Automatik tidak boleh terhenti tanpa disedari.** Larian 7 pagi dan semakan 10 minit saling memasang semula jadual yang hilang, dan pentadbir diemel apabila ini berlaku. Planner SU (tab Last Man Out) dan Sheet ini (semasa dibuka) memaparkan amaran jika automatik tidak berjalan. Hanya menu **Henti automatik** menghentikannya, dan itu juga diemel kepada pentadbir dan SU.
 - Notis yang sudah dihantar **tidak dihantar semula**, walaupun anda import jadual baharu.
 - Acara kalendar juga muncul dalam kalendar pentadbir (sebagai penganjur), dengan peringatan pop-up 30 minit sebelum waktu bertugas bermula.
 
@@ -109,10 +111,11 @@ Menu **Last Man Out** mengandungi:
 | **Uji tanpa hantar** | Lihat apa yang akan dihantar pada sesuatu tarikh. Tiada apa-apa dihantar. |
 | **Hantar emel ujian kepada saya** | Terima contoh emel pegawai, jemputan kalendar dan emel WhatsApp SU. Hanya anda (pentadbir) yang terima. |
 | **Jalankan sekarang** | Hantar sekarang notis yang perlu dihantar hari ini (tanpa tunggu esok pagi) |
+| **Status automatik** | Lihat sama ada automatik berjalan (larian harian dan semakan 10 minit terakhir). Jadual yang hilang dipasang semula serta-merta. |
 | **Pautan Selesai (web app)** | Simpan URL web app untuk butang Selesai (Langkah 11) |
 | **Emel Ketua Jabatan** | Tetapkan emel lain untuk amaran, contohnya pemangku Ketua Jabatan (Langkah 11) |
 | **Emel Setiausaha (WhatsApp)** | Tetapkan emel SU yang menerima emel WhatsApp hari bertugas dan salinan amaran. Tulis **PADAM** untuk kembali kepada emel baris Setiausaha dalam Sheet. |
-| **Henti automatik** | Hentikan semua peringatan automatik |
+| **Henti automatik** | Hentikan semua peringatan automatik (meminta pengesahan dahulu, dan memaklumkan pentadbir serta SU melalui emel) |
 
 ---
 
@@ -135,7 +138,7 @@ Menu **Last Man Out** mengandungi:
 
 Menekan **Pasang** dua kali tidak mendatangkan masalah: hanya dua jadual disimpan (larian harian 7 pagi, dan semakan butang Selesai setiap 10 minit pada hari bekerja mulai 17:00; semakan ini tidak berbuat apa-apa selagi butang Selesai belum dipasang).
 
-Jika anda memasang selepas jam 8 pagi, larian automatik pertama ialah esok pagi. Jika ada notis yang perlu dihantar hari ini, pilih **Jalankan sekarang**.
+Jika anda memasang selepas jam 8 pagi, notis yang perlu dihantar hari ini dihantar sendiri dalam masa 10 minit (atau pilih **Jalankan sekarang** untuk menghantarnya serta-merta).
 
 ---
 
@@ -197,7 +200,10 @@ Lajur **Emel dihantar**, **Kalendar dihantar**, **ID acara** dan **Catatan skrip
 
 ## 9. Henti automatik
 
-Pilih **Last Man Out › Henti automatik**. Skrip tidak akan menghantar apa-apa lagi (termasuk peringatan dan amaran butang Selesai). Pautan Selesai masih boleh dibuka dan merekod pengesahan, tetapi tiada amaran dihantar.
+Pilih **Last Man Out › Henti automatik** dan jawab **Yes** pada amaran. Skrip tidak akan menghantar apa-apa lagi (termasuk peringatan dan amaran butang Selesai). Pautan Selesai masih boleh dibuka dan merekod pengesahan, tetapi tiada amaran dihantar.
+
+- Pentadbir dan SU menerima emel *"Last Man Out: automatik DIHENTIKAN"*, dan planner SU memaparkan **Automatik TIDAK berjalan**, supaya ia tidak berlaku tanpa disedari.
+- Jika anda menutup Sheet lama, pilih menu ini dalam **Sheet lama itu sahaja**, bukan dalam Sheet yang sedang digunakan.
 
 - Rekod "sudah dihantar" disimpan. Jika anda **Pasang** semula kemudian, tiada sesiapa menerima notis berganda.
 - Dalam planner SU, buang tanda tetapan di Langkah 7 supaya planner kembali mengingatkan SU menghantar emel dan jemputan kalendar sendiri.
@@ -220,6 +226,8 @@ Pilih **Last Man Out › Henti automatik**. Skrip tidak akan menghantar apa-apa 
 | SU tidak menerima emel WhatsApp hari bertugas | Semak baris **Setiausaha** dalam Sheet mempunyai emel SU yang betul, atau pilih menu **Emel Setiausaha (WhatsApp)**. Mesej **Pasang** dan **Hantar emel ujian kepada saya** menunjukkan emel yang digunakan. Minta SU semak folder **Spam**. |
 | Mahu tukar masa skrip berjalan | Dalam Apps Script, ubah `RUN_HOUR: 7` (contohnya kepada `6`), simpan, kemudian pilih **Pasang (sekali sahaja)** sekali lagi. |
 | Mahu lihat apa yang skrip buat setiap hari | Dalam Apps Script, klik **Pelaksanaan** (Executions) di sebelah kiri. Lajur **Catatan skrip** dalam Sheet juga mencatat setiap tindakan. |
+| Planner atau Sheet memaparkan **Automatik TIDAK berjalan** | Pilih **Last Man Out › Status automatik**. Jadual yang hilang dipasang semula serta-merta, dan notis yang tertinggal dihantar dalam masa 10 minit. Jika mesej itu kata automatik **dihentikan**, pilih **Pasang (sekali sahaja)**. |
+| Ketua Jabatan tidak menerima WhatsApp | Ini dijangka: skrip tidak boleh menghantar WhatsApp sendiri (lihat Langkah 1). Ketua Jabatan menerima **emel**. SU boleh menghantar WhatsApp kepada Ketua Jabatan dengan butang **WhatsApp KJ** dalam tab Last Man Out planner. |
 
 ---
 
@@ -292,6 +300,8 @@ Giliran yang sudah bermula sebelum URL disimpan tidak akan menimbulkan amaran (p
 Jangan cipta **New deployment** baharu: URL baharu akan merosakkan semua pautan yang sudah dihantar. Sebaliknya:
 
 **Deploy › Manage deployments** (Urus deployment) › ikon pensel (**Edit**) › **Version: New version** › **Deploy**. URL kekal sama.
+
+Langkah ini juga mengaktifkan semakan status yang digunakan oleh planner SU (*Automatik berjalan* dalam tab Last Man Out). Semakan itu hanya bertanya sama ada automatik berjalan: tiada nama, emel atau data lain dihantar atau dipulangkan. Jika jadual automatik hilang, semakan itu memasangnya semula.
 
 ### 11.9 Jika "Anyone" tidak ditawarkan
 

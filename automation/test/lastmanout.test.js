@@ -534,6 +534,7 @@ test("onOpen adds the Last Man Out menu", () => {
     "Uji tanpa hantar -> testRun",
     "Hantar emel ujian kepada saya -> sendTestToMe",
     "Jalankan sekarang -> runNow",
+    "Status automatik -> automationStatus",
     "Pautan Selesai (web app) -> showWebAppUrl",
     "Emel Ketua Jabatan -> setKjEmail",
     "Emel Setiausaha (WhatsApp) -> setSuEmail",
@@ -1213,6 +1214,158 @@ function repoTextFiles() {
   const out = execFileSync("git", ["ls-files", "--cached", "--others", "--exclude-standard"], { cwd: ROOT }).toString();
   return out.split("\n").filter(Boolean).filter((f) => !/\.(png|jpe?g|gif|ico|woff2?|ttf|pdf|zip)$/i.test(f) && fs.existsSync(path.join(ROOT, f)));
 }
+
+/* ============ Full automation and self-repair (no step may depend on someone remembering) ============ */
+
+const ID8 = "lmo-2026-12-08";
+// A daily turn on Tuesday 8 Dec whose D−2 email and invitation already went out (planner stamps).
+const dayRow = (o) => row(Object.assign({ start: "2026-12-08", from: "18:00", to: "18:15", code: CODE1, kj: KJ,
+  mailStamp: "2026-12-06 07:05", calStamp: "2026-12-06 07:05" }, o || {}));
+const fullGas = (extra) => createGas(Object.assign({ full: true, rows: [HEADER, dayRow()], props: { WEBAPP_URL: WEBAPP } }, extra || {}));
+const names = (gas) => gas.triggers.map((t) => t.getHandlerFunction()).sort();
+const healMails = (gas) => gas.rec.emails.filter((m) => /jadual automatik dipasang semula/.test(m.subject));
+
+test("full automation: the shipped settings email the officer on the duty day and copy the officer on the KJ alert", () => {
+  const g = loadPure({ full: true });
+  assert.equal(g.CFG.DUTY_DAY_EMAIL, true);
+  assert.equal(g.CFG.CC_PIC_ON_KJ, true);
+  assert.equal(g.CFG.STALE_MINUTES, 30);
+});
+
+test("full automation: 7am email straight to the officer on the duty day, once; none once the duty has started", () => {
+  const gas = fullGas({ now: at("2026-12-08T07:05:00") });
+  gas.ctx.dailyRun();
+  const mine = gas.rec.emails.filter((m) => m.to === "ujian1@example.com");
+  assert.equal(mine.length, 1);
+  assert.equal(mine[0].subject, "Hari ini: Pegawai Last Man Out (MQS), Selasa, 8 Disember 2026");
+  assert.equal(mine[0].body, "Salam Pensyarah Ujian 1,\n\nPeringatan: tuan/puan bertugas sebagai Pegawai Last Man Out (MQS) hari ini, Selasa, 8 Disember 2026." +
+    "\n\nSebelum meninggalkan pejabat (sekitar 18:00–18:15), sila pastikan:\n" + SENARAI + "\n\n" + paraLink("18:30", link(ID8, CODE1)) +
+    "\n\nTerima kasih.\n" + MAIL_SIGNOFF);
+  assert.equal(mine[0].name, "JPPP Smart Planner");
+  assert.equal(mine[0].replyTo, SU);
+  assert.equal(cellOf(gas, 2, "Emel dihantar"), "2026-12-06 07:05", "the D−2 stamp is kept");
+  assert.ok(gas.rec.emails.some((m) => m.to === SU && /wa\.me/.test(m.body)), "the SU still gets the WhatsApp link");
+  gas.setNow(at("2026-12-08T09:00:00"));
+  gas.ctx.dailyRun();
+  assert.equal(gas.rec.emails.filter((m) => m.to === "ujian1@example.com").length, 1, "not sent twice");
+  // A run after 18:00 (e.g. a late catch-up) does not send "today is your turn"
+  const late = fullGas({ now: at("2026-12-08T19:10:00") });
+  late.ctx.dailyRun();
+  assert.equal(late.rec.emails.filter((m) => m.to === "ujian1@example.com").length, 0);
+  // Holiday, no-duty day and no email: nothing to the officer
+  for (const o of [{ off: "Ya" }, { noDuty: "2026-12-08" }, { email: "" }]) {
+    const g = fullGas({ rows: [HEADER, dayRow(o)], now: at("2026-12-08T07:05:00") });
+    g.ctx.dailyRun();
+    assert.equal(g.rec.emails.filter((m) => /^Hari ini:/.test(m.subject)).length, 0, JSON.stringify(o));
+  }
+  // Uji tanpa hantar lists it
+  const dry = fullGas({ now: at("2026-12-08T06:00:00") });
+  assert.match(dry.ctx.describePlan_(dry.ctx.runCore_({ dry: true, today: "2026-12-08" }).plan),
+    /- Emel hari bertugas kepada Pensyarah Ujian 1 \(ujian1@example\.com\): "Hari ini: Pegawai Last Man Out \(MQS\), Selasa, 8 Disember 2026"/);
+});
+
+test("full automation: the KJ alert copies the SU, the installer and the officer", () => {
+  const gas = fullGas({ user: ADMIN2, now: at("2026-12-08T18:30:00"), props: { WEBAPP_URL: WEBAPP, SU_EMAIL: SU2, LAST_DAILY: "2026-12-08 07:05" } });
+  gas.ctx.deadlineCheck();
+  assert.equal(gas.rec.emails.length, 1);
+  assert.equal(gas.rec.emails[0].to, KJ);
+  assert.equal(gas.rec.emails[0].cc, SU2 + "," + ADMIN2 + ",ujian1@example.com");
+});
+
+test("self-repair: the 10-minute check re-creates a missing 7am trigger, tells the installer once, and does the missed morning work from 08:05", () => {
+  // Saturday 5 Dec: Monday's officer must get the D−2 email today.
+  const gas = createGas({ rows: [HEADER, weekRow()], triggers: [{ fn: "deadlineCheck" }], now: at("2026-12-05T08:00:00"), props: { LAST_DAILY: "2026-12-04 07:03" } });
+  gas.ctx.deadlineCheck();
+  assert.deepEqual(names(gas), ["dailyRun", "deadlineCheck"]);
+  assert.deepEqual(gas.triggers.find((t) => t.getHandlerFunction() === "dailyRun")._cfg, { fn: "dailyRun", timeBased: true, everyDays: 1, atHour: 7, tz: "Asia/Kuala_Lumpur" });
+  assert.equal(healMails(gas).length, 1);
+  assert.equal(healMails(gas)[0].to, SU);
+  assert.deepEqual(gas.rec.beats[gas.rec.beats.length - 1], ["LAST_CHECK", "2026-12-05 08:00"]);
+  assert.equal(officerMails(gas.rec).length, 0, "08:00: the 7am run may still come");
+  gas.setNow(at("2026-12-05T08:10:00"));
+  gas.ctx.deadlineCheck();
+  assert.equal(officerMails(gas.rec).filter((m) => m.subject === expectSubject(WEEK1)).length, 1, "missed D−2 email sent");
+  assert.equal(gas.rec.events.length, 1, "missed invitation sent");
+  assert.equal(gas.store.LAST_DAILY, "2026-12-05 08:10");
+  gas.setNow(at("2026-12-05T08:20:00"));
+  gas.ctx.deadlineCheck();
+  assert.equal(officerMails(gas.rec).length, 1, "not repeated");
+  assert.equal(healMails(gas).length, 1, "the installer is told once");
+  assert.equal(gas.rec.locks, 0, "locks released");
+});
+
+test("self-repair: the 7am run re-creates a missing 10-minute check and writes its heartbeat", () => {
+  const gas = createGas({ rows: [HEADER, weekRow()], triggers: [{ fn: "dailyRun" }], now: at("2026-12-04T07:05:00") });
+  gas.ctx.dailyRun();
+  assert.deepEqual(names(gas), ["dailyRun", "deadlineCheck"]);
+  assert.deepEqual(gas.triggers.find((t) => t.getHandlerFunction() === "deadlineCheck")._cfg, { fn: "deadlineCheck", timeBased: true, everyMinutes: 10 });
+  assert.equal(gas.store.LAST_DAILY, "2026-12-04 07:05");
+  assert.equal(healMails(gas).length, 1);
+});
+
+test("self-repair: nothing is installed when run by hand (no trigger of its own) or after Henti automatik", () => {
+  const hand = createGas({ rows: [HEADER, weekRow()], now: at("2026-12-05T19:00:00") });
+  hand.ctx.deadlineCheck();
+  hand.ctx.dailyRun();
+  assert.equal(hand.triggers.length, 0);
+  const stopped = createGas({ rows: [HEADER, weekRow()], triggers: [{ fn: "deadlineCheck" }], now: at("2026-12-05T19:00:00"),
+    props: { STOPPED: "2026-12-04 17:00 oleh su@example.com" } });
+  stopped.ctx.deadlineCheck();
+  assert.deepEqual(names(stopped), ["deadlineCheck"]);
+  assert.equal(stopped.rec.emails.length, 0, "no catch-up while stopped");
+});
+
+test("status for the planner (?status=1): re-creates missing triggers, reports times only, respects Henti automatik", () => {
+  const gas = createGas({ rows: [HEADER, weekRow()], now: at("2026-12-05T09:00:00"), props: { LAST_DAILY: "2026-12-05 07:02", LAST_CHECK: "2026-12-05 08:58" } });
+  const out = gas.ctx.doGet({ parameter: { status: "1" } });
+  assert.equal(out.getMimeType(), "application/json");
+  const j = JSON.parse(out.getContent());
+  assert.deepEqual([j.app, j.running, j.stopped, j.healed, j.state, j.lastDaily, j.lastCheck, j.now],
+    ["lmo-status", true, false, true, "healed", "2026-12-05 07:02", "2026-12-05 08:58", "2026-12-05 09:00"]);
+  assert.deepEqual(names(gas), ["dailyRun", "deadlineCheck"]);
+  assert.doesNotMatch(out.getContent(), /@|Pensyarah|ujian|lmo-20/i, "no names, emails or IDs");
+  const j2 = JSON.parse(gas.ctx.doGet({ parameter: { status: "1" } }).getContent());
+  assert.deepEqual([j2.running, j2.healed, j2.state], [true, false, "ok"]);
+  const st = createGas({ rows: [HEADER, weekRow()], now: at("2026-12-05T09:00:00"), props: { STOPPED: "2026-12-04 17:00 oleh su@example.com" } });
+  const c = st.ctx.doGet({ parameter: { status: "1" } }).getContent(), js = JSON.parse(c);
+  assert.deepEqual([js.running, js.stopped, js.state], [false, true, "stopped"]);
+  assert.equal(st.triggers.length, 0);
+  assert.doesNotMatch(c, /@/);
+});
+
+test("Henti automatik asks first, then emails the installer and the SU; Pasang clears it", () => {
+  const no = createGas({ rows: [HEADER, weekRow()], triggers: [{ fn: "dailyRun" }, { fn: "deadlineCheck" }], alertButton: "NO" });
+  no.ctx.uninstall();
+  assert.equal(no.triggers.length, 2, "NO keeps the automation");
+  assert.equal(no.rec.emails.length, 0);
+  const gas = createGas({ rows: [HEADER, weekRow()], user: ADMIN2, props: { SU_EMAIL: SU2 }, triggers: [{ fn: "dailyRun" }, { fn: "deadlineCheck" }],
+    now: at("2026-12-05T09:00:00") });
+  gas.ctx.uninstall();
+  assert.equal(gas.triggers.length, 0);
+  assert.equal(gas.store.STOPPED, "2026-12-05 09:00 oleh " + ADMIN2);
+  assert.equal(gas.rec.emails.length, 1);
+  assert.deepEqual([gas.rec.emails[0].to, gas.rec.emails[0].cc, gas.rec.emails[0].subject], [ADMIN2, SU2, "Last Man Out: automatik DIHENTIKAN (5/12/2026)"]);
+  gas.ctx.install();
+  assert.equal(gas.store.STOPPED, undefined);
+  assert.deepEqual(names(gas), ["dailyRun", "deadlineCheck"]);
+});
+
+test("health: the Sheet warns on opening when the automation is stopped, never ran or silent for 30 minutes", () => {
+  const open = (props) => { const g = createGas({ rows: [HEADER], now: at("2026-12-05T09:00:00"), props }); g.ctx.onOpen(); return g.rec.toasts; };
+  assert.deepEqual(open({ LAST_CHECK: "2026-12-05 08:50" }), []);
+  assert.match(open({ LAST_CHECK: "2026-12-05 08:20" })[0].msg, /TIDAK berjalan sejak 2026-12-05 08:20/);
+  assert.match(open({})[0].msg, /belum berjalan/);
+  assert.match(open({ LAST_CHECK: "2026-12-05 08:55", STOPPED: "2026-12-05 08:00 oleh x@example.com" })[0].msg, /DIHENTIKAN \(2026-12-05 08:00\)/);
+  const g = loadPure();
+  assert.equal(g.health_({ LAST_CHECK: "2026-12-04 23:55" }, "2026-12-05 00:20", g.CFG).ok, true, "across midnight");
+});
+
+test("menu Status automatik re-creates missing triggers and says so", () => {
+  const gas = createGas({ rows: [HEADER, weekRow()], triggers: [{ fn: "deadlineCheck" }], now: at("2026-12-05T09:00:00"), props: { LAST_CHECK: "2026-12-05 08:58" } });
+  gas.ctx.automationStatus();
+  assert.deepEqual(names(gas), ["dailyRun", "deadlineCheck"]);
+  assert.match(gas.rec.alerts.pop().message, /BERJALAN[\s\S]*dipasang semula sekarang: dailyRun/);
+});
 
 test("privacy: no member CSV and no Malay full names (X bin/binti/bt Y) in the repo", () => {
   const files = repoTextFiles();

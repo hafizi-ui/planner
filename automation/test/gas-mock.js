@@ -8,10 +8,19 @@ const vm = require("vm");
 const GS_PATH = path.join(__dirname, "..", "LastManOut.gs");
 const SRC = fs.readFileSync(GS_PATH, "utf8");
 
+// The tests written before full automation describe the base rules. They run with the two newer options off;
+// the tests for those options (and for the shipped defaults) pass { full: true }.
+function baseRules(ctx, opts) {
+  if (opts && opts.full) return;
+  ctx.CFG.DUTY_DAY_EMAIL = false;
+  ctx.CFG.CC_PIC_ON_KJ = false;
+}
+
 /** Loads the script with NO Apps Script services: only the pure functions can run. */
-function loadPure() {
+function loadPure(opts) {
   const ctx = vm.createContext({});
   vm.runInContext(SRC, ctx, { filename: "LastManOut.gs" });
+  baseRules(ctx, opts);
   return ctx;
 }
 
@@ -54,7 +63,7 @@ function createGas(opts) {
   opts = opts || {};
   const rec = {
     emails: [], events: [], deleted: [], triggers: [], alerts: [], prompts: [], menus: [], logs: [],
-    writes: [], propWrites: [], propDeletes: [], locks: 0, lockCalls: 0, reads: 0, html: [], inserted: [], frozen: []
+    writes: [], propWrites: [], beats: [], toasts: [], propDeletes: [], locks: 0, lockCalls: 0, reads: 0, html: [], inserted: [], frozen: []
   };
   const state = { quota: opts.quota == null ? 1500 : opts.quota, now: new Date(opts.now || "2026-12-05T07:05:00+08:00"), nextEvent: 1, nextTrigger: 1, nextUuid: 1 };
 
@@ -97,6 +106,7 @@ function createGas(opts) {
     getSheetByName: (n) => sheets.find((s) => s.getName() === n) || null,
     getSheets: () => sheets.slice(),
     getName: () => "Giliran Last Man Out (ujian)",
+    toast: (msg, title, secs) => { rec.toasts.push({ msg, title, secs }); },
     insertSheet: (n) => {
       if (sheets.some((s) => s.getName() === n)) throw new Error("A sheet with the name \"" + n + "\" already exists.");
       const sh = makeSheet(n, []);
@@ -205,7 +215,8 @@ function createGas(opts) {
   const scriptProps = {
     getProperties: () => Object.assign({}, store),
     getProperty: (k) => (k in store ? store[k] : null),
-    setProperty: (k, v) => { store[k] = String(v); rec.propWrites.push([k, String(v)]); return scriptProps; },
+    // Heartbeats (written by every run) are recorded apart, so "nothing written" still means no real change.
+    setProperty: (k, v) => { store[k] = String(v); (/^LAST_(DAILY|CHECK)$/.test(k) ? rec.beats : rec.propWrites).push([k, String(v)]); return scriptProps; },
     deleteProperty: (k) => { delete store[k]; rec.propDeletes.push(k); return scriptProps; }
   };
   const PropertiesService = { getScriptProperties: () => scriptProps };
@@ -252,6 +263,15 @@ function createGas(opts) {
     formatDate, parseDate,
     getUuid: () => { const n = String(state.nextUuid++).padStart(12, "0"); return "5f0c1a2b-3c4d-4e5f-8a6b-" + n; }
   };
+  const ContentService = {
+    MimeType: { JSON: "application/json", TEXT: "text/plain" },
+    createTextOutput: (text) => {
+      const out = { text: String(text), mime: "" };
+      const api = { setMimeType: (m) => { out.mime = m; return api; }, getContent: () => out.text, getMimeType: () => out.mime };
+      return api;
+    }
+  };
+
   const HtmlService = {
     createHtmlOutput: (html) => {
       const out = { html: String(html), title: "", meta: [] };
@@ -266,9 +286,10 @@ function createGas(opts) {
   };
 
   const ctx = vm.createContext({
-    SpreadsheetApp, CalendarApp, MailApp, PropertiesService, ScriptApp, LockService, Session, Logger, Utilities, HtmlService, console
+    SpreadsheetApp, CalendarApp, MailApp, PropertiesService, ScriptApp, LockService, Session, Logger, Utilities, HtmlService, ContentService, console
   });
   vm.runInContext(SRC, ctx, { filename: "LastManOut.gs" });
+  baseRules(ctx, opts);
   // Injectable clock: the script calls now_() for "now".
   ctx.now_ = () => new Date(state.now.getTime());
 

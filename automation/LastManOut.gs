@@ -13,18 +13,24 @@
  * Setiap pagi (sekitar 7 pagi waktu Malaysia) skrip ini:
  *   - 2 hari sebelum giliran (termasuk Sabtu/Ahad): menghantar emel dan jemputan
  *     Google Calendar kepada pegawai bertugas;
- *   - pada hari pertama giliran: menghantar emel kepada SU dengan pautan WhatsApp
- *     satu-sentuh (mesej siap ditulis; SU tekan Hantar sahaja dari telefonnya).
+ *   - setiap hari bertugas: menghantar emel terus kepada pegawai bertugas, dan emel kepada SU
+ *     dengan pautan WhatsApp satu-sentuh (mesej siap ditulis; SU tekan Hantar sahaja dari telefonnya).
  * Butang Selesai (pilihan, apabila web app dipasang): pegawai menekan pautan peribadi dan
- * menanda Selesai selepas tugas. Jika tiada pengesahan sebelum had (18:30), Ketua Jabatan
- * dimaklumkan melalui emel (salinan kepada SU dan pentadbir). Rekod dalam tab "Pengesahan".
+ * menanda Selesai selepas tugas. Peringatan kepada pegawai 15 minit sebelum had; jika tiada
+ * pengesahan sebelum had (18:30), Ketua Jabatan dimaklumkan melalui emel (salinan kepada SU,
+ * pentadbir dan pegawai). Rekod dalam tab "Pengesahan".
+ * Jika jadual automatik hilang, skrip memasangnya semula sendiri; hanya "Henti automatik" menghentikannya.
  * Data staf kekal dalam Google Sheet pentadbir sahaja.
  *
  * Code notes (English): plain V8 Apps Script, no libraries. planActions_(), planConfirm_() and
  * confirmState_() are pure (no Apps Script services) so they can be unit-tested in Node; see
  * automation/test. Every public function can be called from the web app page through
  * google.script.run, so menu functions do nothing unless the Sheets UI is present, and only
- * confirmLmo() is meant for the page. Opening a link (doGet) never writes anything.
+ * confirmLmo() is meant for the page. Opening a personal link (doGet) never writes anything; ?status=1 (the
+ * planner's health check) may only re-create missing triggers.
+ * Self-repair: the daily run and the 10-minute check each re-create the other's trigger, the check does the
+ * day's work if the 7am run was missed, and every run writes a heartbeat (LAST_DAILY, LAST_CHECK) that the
+ * planner and the Sheet show. Only "Henti automatik" (STOPPED) stops it, and that sends an email.
  */
 
 /* ===================== Tetapan (boleh diubah) ===================== */
@@ -48,7 +54,11 @@ var CFG = {
   REMIND_BEFORE: 15,             // minit sebelum had: emel peringatan kepada pegawai (0 = tiada)
   CONFIRM_FROM: "12:00",         // butang Selesai boleh ditekan mulai jam ini pada hari bertugas
   CHECK_FROM: "17:00",           // semakan setiap CHECK_MINUTES minit bermula jam ini (hari bekerja)
-  CHECK_MINUTES: 10
+  CHECK_MINUTES: 10,
+  // Automatik penuh: pegawai, SU dan Ketua Jabatan dimaklumkan tanpa sesiapa perlu menekan apa-apa
+  DUTY_DAY_EMAIL: true,          // hari bertugas, larian pagi: emel terus kepada pegawai bertugas (selain WhatsApp oleh SU)
+  CC_PIC_ON_KJ: true,            // amaran kepada Ketua Jabatan: salinan juga kepada pegawai bertugas
+  STALE_MINUTES: 30              // tiada semakan automatik selama ini = automatik dianggap terhenti (amaran)
 };
 /* ================================================================== */
 
@@ -109,6 +119,7 @@ function onOpen() {
     .addItem("Uji tanpa hantar", "testRun")
     .addItem("Hantar emel ujian kepada saya", "sendTestToMe")
     .addItem("Jalankan sekarang", "runNow")
+    .addItem("Status automatik", "automationStatus")
     .addSeparator()
     .addItem("Pautan Selesai (web app)", "showWebAppUrl")
     .addItem("Emel Ketua Jabatan", "setKjEmail")
@@ -116,14 +127,20 @@ function onOpen() {
     .addSeparator()
     .addItem("Henti automatik", "uninstall")
     .addToUi();
+  // Opening the Sheet shows a warning when the automatic runs have stopped (simple trigger: no authorisation needed).
+  try {
+    var hl = health_(PropertiesService.getScriptProperties().getProperties(), todayIso_(now_()) + " " + hhmm_(now_()), CFG);
+    if (!hl.ok) SpreadsheetApp.getActiveSpreadsheet().toast(hl.text, "Last Man Out: AMARAN", 60);
+  } catch (e) { /* a warning only; the menu above is what matters */ }
 }
 
 /** Creates the two triggers (daily 7am run, and the Selesai check every 10 minutes). Safe to run again. */
 function install() {
   if (!ui_()) return null;   // menu only (public functions can also be called from the web app page)
   removeTriggers_();
-  ScriptApp.newTrigger("dailyRun").timeBased().everyDays(1).atHour(CFG.RUN_HOUR).inTimezone(CFG.TZ).create();
-  ScriptApp.newTrigger("deadlineCheck").timeBased().everyMinutes(CFG.CHECK_MINUTES).create();
+  createTrigger_("dailyRun");
+  createTrigger_("deadlineCheck");
+  PropertiesService.getScriptProperties().deleteProperty("STOPPED");
   var sheet = findSheet_(), info = "", items = [];
   var props = PropertiesService.getScriptProperties().getProperties(), admin = adminEmail_();
   if (!sheet) info = "\n\nAMARAN: tab \"" + CFG.SHEET + "\" belum ada. Import CSV giliran dari planner ke tab itu.";
@@ -142,22 +159,145 @@ function install() {
     "Hari pertama giliran: emel kepada Setiausaha Jabatan dengan pautan WhatsApp.\n" +
     (CFG.CONFIRM && validWebUrl_(url)
       ? "Butang Selesai: disemak setiap " + CFG.CHECK_MINUTES + " minit mulai " + CFG.CHECK_FROM + " pada hari bekerja."
-      : "Butang Selesai: belum aktif. Pilih menu \"Pautan Selesai (web app)\" selepas deploy web app (PANDUAN langkah 11).") + info);
+      : "Butang Selesai: belum aktif. Pilih menu \"Pautan Selesai (web app)\" selepas deploy web app (PANDUAN langkah 11).") + info +
+    "\n\nNotis yang tertinggal hari ini (jika ada) dihantar sendiri dalam masa " + CFG.CHECK_MINUTES + " minit." +
+    "\nJika jadual automatik hilang, skrip memasangnya semula sendiri dan memaklumkan anda.");
   return true;
 }
 
-/** Removes both triggers. Records of what was sent are kept, so installing again never resends. */
+/** Removes both triggers, after a clear warning. Records of what was sent are kept, so installing again never resends. */
 function uninstall() {
-  if (!ui_()) return null;
-  var n = removeTriggers_();
+  var ui = ui_();
+  if (!ui) return null;
+  var b = ui.alert("Henti automatik?",
+    "AMARAN: selepas ini TIADA emel, jemputan Google Calendar, peringatan atau amaran kepada Ketua Jabatan akan dihantar " +
+    "sehingga anda memilih \"Pasang (sekali sahaja)\" semula.\n\nPentadbir dan Setiausaha Jabatan akan dimaklumkan melalui emel.\n\nTeruskan?",
+    ui.ButtonSet.YES_NO);
+  if (b !== ui.Button.YES) return null;
+  var n = removeTriggers_(), now = now_(), stamp = todayIso_(now) + " " + hhmm_(now), admin = adminEmail_();
+  var store = PropertiesService.getScriptProperties();
+  store.setProperty("STOPPED", stamp + (admin ? " oleh " + admin : ""));
+  try {
+    var sheet = findSheet_(), items = sheet ? parseRows_(sheet.getDataRange().getDisplayValues(), CFG).items : [];
+    var su = suContact_(items, store.getProperties(), admin).email;
+    if (admin && MailApp.getRemainingDailyQuota() > 0) {
+      var mail = { to: admin, name: CFG.SENDER_NAME, subject: "Last Man Out: automatik DIHENTIKAN (" + dmy_(todayIso_(now)) + ")",
+        body: "Salam,\n\nAutomatik Last Man Out telah dihentikan pada " + longDate_(todayIso_(now)) + ", " + hhmm_(now) +
+          " (menu Henti automatik). Mulai sekarang tiada emel, jemputan Google Calendar, peringatan atau amaran kepada Ketua Jabatan dihantar." +
+          "\n\nUntuk mula semula: buka Google Sheet giliran, pilih Last Man Out > Pasang (sekali sahaja).\n\nEmel automatik, JPPP Smart Planner." };
+      var cc = ccList_(admin, [su]);
+      if (cc.length) mail.cc = cc.join(",");
+      MailApp.sendEmail(mail);
+    }
+  } catch (e) { Logger.log("Last Man Out: notis henti tidak dihantar: " + errText_(e)); }
   alert_("Automatik dihentikan", n ? "Skrip tidak akan menghantar apa-apa lagi. Pilih \"Pasang (sekali sahaja)\" untuk mula semula."
     : "Automatik memang belum dipasang.");
   return n;
 }
 
-/** Run by the daily trigger. */
+/** Run by the daily trigger. Also re-creates the 10-minute check if it has gone missing. */
 function dailyRun() {
-  return runCore_({ dry: CFG.DRY_RUN });
+  var heal = ensureTriggers_("dailyRun");
+  var r = runCore_({ dry: CFG.DRY_RUN, mark: true });
+  notifyHeal_(heal);
+  return r;
+}
+
+/** Menu: whether the automatic runs are working; re-creates missing triggers (unless stopped on purpose). */
+function automationStatus() {
+  if (!ui_()) return null;
+  var heal = ensureTriggers_(null);
+  var props = PropertiesService.getScriptProperties().getProperties(), now = now_();
+  var hl = health_(props, todayIso_(now) + " " + hhmm_(now), CFG), t = triggerState_();
+  var lines = [
+    hl.ok ? "BERJALAN: automatik Last Man Out aktif." : hl.text,
+    "",
+    "Larian harian (7 pagi): " + (t.dailyRun ? "dipasang" : "TIDAK dipasang") + "; terakhir: " + (props.LAST_DAILY || "belum pernah"),
+    "Semakan Selesai (setiap " + CFG.CHECK_MINUTES + " minit): " + (t.deadlineCheck ? "dipasang" : "TIDAK dipasang") + "; terakhir: " + (props.LAST_CHECK || "belum pernah")
+  ];
+  if (heal.created.length) lines.push("", "Jadual yang hilang telah dipasang semula sekarang: " + heal.created.join(", ") + ".");
+  if (heal.stopped) lines.push("", "Automatik dihentikan dengan sengaja (" + props.STOPPED + "). Pilih \"Pasang (sekali sahaja)\" untuk mula semula.");
+  alert_("Status automatik", lines.join("\n"));
+  return { health: hl, triggers: t, heal: heal };
+}
+
+/* ---------------- Self-repair: the automatic runs must never stop silently ---------------- */
+
+function createTrigger_(fn) {
+  if (fn === "dailyRun") ScriptApp.newTrigger("dailyRun").timeBased().everyDays(1).atHour(CFG.RUN_HOUR).inTimezone(CFG.TZ).create();
+  else ScriptApp.newTrigger("deadlineCheck").timeBased().everyMinutes(CFG.CHECK_MINUTES).create();
+}
+
+function triggerState_() {
+  var t = { dailyRun: false, deadlineCheck: false };
+  ScriptApp.getProjectTriggers().forEach(function (x) {
+    var fn = x.getHandlerFunction();
+    if (fn in t) t[fn] = true;
+  });
+  return t;
+}
+
+/**
+ * Re-creates a missing dailyRun / deadlineCheck trigger, unless the admin chose "Henti automatik" (STOPPED).
+ * self: the trigger function calling this. If that function's own trigger does not exist it was run by hand
+ * (editor, tests), so nothing is installed. null: menu or the planner's status check, which install both.
+ */
+function ensureTriggers_(self) {
+  var out = { stopped: false, created: [], manual: false };
+  try {
+    if (PropertiesService.getScriptProperties().getProperty("STOPPED")) { out.stopped = true; return out; }
+    var t = triggerState_();
+    if (self && !t[self]) { out.manual = true; return out; }
+    ["dailyRun", "deadlineCheck"].forEach(function (fn) {
+      if (!t[fn]) { createTrigger_(fn); out.created.push(fn); }
+    });
+  } catch (e) {
+    out.error = errText_(e);
+    Logger.log("Last Man Out: jadual automatik tidak dapat disemak: " + out.error);
+  }
+  return out;
+}
+
+/** Tells the admin (once a day) that a missing trigger was re-created. */
+function notifyHeal_(heal) {
+  if (!heal || !heal.created || !heal.created.length) return;
+  var store = PropertiesService.getScriptProperties(), now = now_(), today = todayIso_(now), key = "heal|" + today, admin = adminEmail_();
+  if (store.getProperty(key) || !admin) return;
+  try {
+    if (MailApp.getRemainingDailyQuota() < 1) return;
+    MailApp.sendEmail({
+      to: admin, name: CFG.SENDER_NAME, subject: "Last Man Out " + dmy_(today) + ": jadual automatik dipasang semula",
+      body: "Salam,\n\nSkrip mendapati jadual automatik Last Man Out (" + heal.created.join(", ") + ") telah hilang, lalu memasangnya semula pada " +
+        hhmm_(now) + ". Notis yang tertinggal akan dihantar dalam masa " + CFG.CHECK_MINUTES + " minit. Tiada tindakan diperlukan." +
+        "\n\nJika anda memang mahu menghentikan automatik, gunakan menu Last Man Out > Henti automatik.\n\nEmel automatik, JPPP Smart Planner."
+    });
+    store.setProperty(key, hhmm_(now));
+  } catch (e) { Logger.log("Last Man Out: " + errText_(e)); }
+}
+
+/** Minutes between two "yyyy-MM-dd HH:mm" stamps (both Malaysia time). */
+function stampMinutes_(s) {
+  var m = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2})/.exec(String(s || ""));
+  return m ? Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]) / 60000 : null;
+}
+
+/** Pure: is the automation alive? From the heartbeat stamps the runs write (no Apps Script services). */
+function health_(props, nowStamp, cfg) {
+  cfg = cfg || CFG;
+  props = props || {};
+  if (props.STOPPED) {
+    return { ok: false, state: "stopped", text: "Automatik Last Man Out DIHENTIKAN (" + props.STOPPED.split(" oleh ")[0] +
+      "). Tiada emel atau amaran dihantar. Pilih Last Man Out > Pasang (sekali sahaja)." };
+  }
+  var last = stampMinutes_(props.LAST_CHECK), now = stampMinutes_(nowStamp);
+  if (last == null) {
+    return { ok: false, state: "never", text: "Automatik Last Man Out belum berjalan. Pilih Last Man Out > Pasang (sekali sahaja)." };
+  }
+  if (now != null && now - last > cfg.STALE_MINUTES) {
+    return { ok: false, state: "stale", text: "Automatik Last Man Out TIDAK berjalan sejak " + props.LAST_CHECK +
+      ". Pilih Last Man Out > Status automatik untuk membaikinya." };
+  }
+  return { ok: true, state: "ok", text: "Automatik berjalan (semakan terakhir " + props.LAST_CHECK + ")." };
 }
 
 /** Menu: run now (asks first). */
@@ -168,8 +308,11 @@ function runNow() {
     "Hantar sekarang semua notis Last Man Out yang perlu dihantar hari ini? Notis yang sudah dihantar tidak akan dihantar semula.",
     ui.ButtonSet.YES_NO);
   if (b !== ui.Button.YES) return null;
-  var r = runCore_({ dry: CFG.DRY_RUN });
-  alert_("Last Man Out", summary_(r));
+  var heal = ensureTriggers_(null);
+  var r = runCore_({ dry: CFG.DRY_RUN, mark: true });
+  alert_("Last Man Out", summary_(r) +
+    (heal.created.length ? "\n\nJadual automatik yang hilang telah dipasang semula: notis seterusnya dihantar sendiri." :
+      heal.stopped ? "\n\nNota: automatik DIHENTIKAN. Pilih \"Pasang (sekali sahaja)\" supaya notis dihantar sendiri setiap hari." : ""));
   return r;
 }
 
@@ -322,10 +465,17 @@ function setSuEmail() {
 
 /** Trigger every 10 minutes: PIC reminder before the deadline, KJ alert after it, "Tiada tugas" record. */
 function deadlineCheck() {
-  if (!CFG.CONFIRM) return { skipped: "off" };
   var store = PropertiesService.getScriptProperties();
-  if (!validWebUrl_(store.getProperty("WEBAPP_URL"))) return { skipped: "no-url" };
   var now = now_(), today = todayIso_(now), hhmm = hhmm_(now), w = weekday_(today);
+  // Heartbeat (shown in the planner and when the Sheet is opened), and the daily trigger re-created if it went missing.
+  store.setProperty("LAST_CHECK", today + " " + hhmm);
+  var heal = ensureTriggers_("deadlineCheck");
+  // The 7am run did not happen today (trigger missing, Google down, a new install): do its work now.
+  var lastDaily = store.getProperty("LAST_DAILY") || "";
+  if (!heal.manual && !heal.stopped && lastDaily.slice(0, 10) < today && hhmm >= catchUpFrom_(CFG)) runCore_({ dry: CFG.DRY_RUN, mark: true });
+  notifyHeal_(heal);
+  if (!CFG.CONFIRM) return { skipped: "off" };
+  if (!validWebUrl_(store.getProperty("WEBAPP_URL"))) return { skipped: "no-url" };
   if (w === 0 || w === 6) return { skipped: "weekend" };
   if (hhmm < CFG.CHECK_FROM) return { skipped: "early" };
   var lock = LockService.getScriptLock();
@@ -345,11 +495,39 @@ function deadlineCheck() {
   }
 }
 
+/** The 7am run counts as missed from an hour after it was due (e.g. 08:05). */
+function catchUpFrom_(cfg) { return pad2_((cfg || CFG).RUN_HOUR + 1) + ":05"; }
+
 /* ===================== Web app: Selesai page ===================== */
 
-/** Opening a personal link. Read-only: never confirms, never writes, no lock. */
+/**
+ * ?status=1 (asked by the planner): is the automation running? Re-creates missing triggers unless stopped on purpose.
+ * Returns times and yes/no only, no names or emails.
+ */
+function statusJson_() {
+  var o = { app: "lmo-status", v: 1 };
+  try {
+    var heal = ensureTriggers_(null), props = PropertiesService.getScriptProperties().getProperties(), now = now_();
+    var t = triggerState_(), hl = health_(props, todayIso_(now) + " " + hhmm_(now), CFG);
+    o.running = !heal.stopped && t.dailyRun && t.deadlineCheck;
+    o.stopped = heal.stopped;
+    o.healed = heal.created.length > 0;
+    o.state = o.healed ? "healed" : hl.state;
+    o.lastDaily = props.LAST_DAILY || "";
+    o.lastCheck = props.LAST_CHECK || "";
+    o.now = todayIso_(now) + " " + hhmm_(now);
+    notifyHeal_(heal);
+  } catch (err) {
+    o.error = true;
+    Logger.log("Last Man Out status: " + errText_(err));
+  }
+  return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
+}
+
+/** Opening a personal link. Read-only: never confirms, never writes, no lock. (?status=1 is the planner's health check.) */
 function doGet(e) {
   var p = (e && e.parameter) || {}, st;
+  if (p.status) return statusJson_();
   var now = now_(), today = todayIso_(now), hhmm = hhmm_(now);
   try {
     var sheet = findSheet_();
@@ -415,7 +593,20 @@ function runCore_(opt) {
   var lock = LockService.getScriptLock();
   if (!lock.tryLock(30000)) { Logger.log("Last Man Out: skrip lain sedang berjalan. Cuba lagi sebentar."); return { busy: true }; }
   try {
+    var r = runLocked_(opt);
+    // Heartbeat for the daily work (the 10-minute check catches up when it is missing for today).
+    if (opt.mark) { var n = now_(); PropertiesService.getScriptProperties().setProperty("LAST_DAILY", todayIso_(n) + " " + hhmm_(n)); }
+    return r;
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function runLocked_(opt) {
+  {
     var now = now_(), today = opt.today || todayIso_(now);
+    // Time of this run: the duty-day email to the officer is only useful before the duty starts.
+    var runTime = opt.today ? (opt.time || "") : hhmm_(now);
     var store = PropertiesService.getScriptProperties();
     var sheet = findSheet_();
     if (!sheet) {
@@ -426,7 +617,7 @@ function runCore_(opt) {
     var props = store.getProperties(), active = confirmActive_(props, CFG);
     // Personal Selesai codes are written before anything is sent, so every message carries a working link.
     var rows = active ? ensureCodes_(sheet, !!opt.dry) : sheet.getDataRange().getDisplayValues();
-    var plan = planActions_(rows, today, props, CFG);
+    var plan = planActions_(rows, today, props, CFG, runTime);
     if (plan.ok && active) {
       // A time (test run "5/12/2026 18:35") shows that evening's checks; otherwise this morning's catch-up for yesterday.
       plan.confirm = opt.time ? planConfirm_(plan.items, today, opt.time, props, CFG)
@@ -445,8 +636,6 @@ function runCore_(opt) {
     }
     Logger.log(summary_({ plan: plan, result: res }));
     return { plan: plan, result: res };
-  } finally {
-    lock.releaseLock();
   }
 }
 
@@ -468,7 +657,7 @@ function execute_(plan, env) {
         writeCell_(sheet, a.row, cols.calSent, "");
         out.cancelled.push(a);
         note(a.row, "Jemputan kalendar untuk " + a.addr + " dibatalkan (" + a.why + ")");
-      } else if (a.type === "email") {
+      } else if (a.type === "email" || a.type === "today") {
         var q = MailApp.getRemainingDailyQuota();
         if (q < CFG.MIN_QUOTA) {
           out.quotaLow = q;
@@ -479,9 +668,9 @@ function execute_(plan, env) {
         if (env.su) mail.replyTo = env.su;
         MailApp.sendEmail(mail);
         store.setProperty(a.key, stamp);
-        writeCell_(sheet, a.row, cols.emailSent, stamp);
+        if (a.type === "email") writeCell_(sheet, a.row, cols.emailSent, stamp);
         out.sent.push(a);
-        note(a.row, "Emel dihantar kepada " + a.to);
+        note(a.row, (a.type === "today" ? "Emel hari bertugas dihantar kepada " : "Emel dihantar kepada ") + a.to);
       } else if (a.type === "cal") {
         var ev = createLmoEvent_(calendar(), a.item, { title: a.title, guest: a.guest });
         var evId = ev.getId();
@@ -675,7 +864,8 @@ function executeConfirm_(conf, env) {
         if (MailApp.getRemainingDailyQuota() < 1) throw new Error("kuota emel harian sudah habis");
         var m = kjAlertMail_(r, a.day, a.catchUp, conf.kj.email);
         var mail = { to: conf.kj.email || env.su || env.admin, subject: m.subject, body: m.body, name: CFG.SENDER_NAME };
-        var cc = ccList_(mail.to, [env.su, env.admin]);   // SU, and the admin only when different
+        // SU, the admin only when different, and the officer (so everyone involved knows the KJ was told)
+        var cc = ccList_(mail.to, [env.su, env.admin].concat(CFG.CC_PIC_ON_KJ && r.addr ? [r.email] : []));
         if (cc.length) mail.cc = cc.join(",");
         if (env.su) mail.replyTo = env.su;
         if (!mail.to) throw new Error("tiada penerima (emel Ketua Jabatan, Setiausaha dan pentadbir kosong)");
@@ -753,11 +943,13 @@ function errText_(e) { return String(e && e.message ? e.message : e); }
 /**
  * Decides what to send today. Pure: depends only on its arguments.
  * rows: Sheet display values (row 1 = header). today: "yyyy-MM-dd" in Malaysia time.
- * props: script properties as a plain object.
- * Returns { ok, error, today, actions:[delcal|email|cal|wa], problems:[{row,id,text,key}], cols, headerRow, width, items }.
+ * props: script properties as a plain object. hhmm: time of the run ("" = morning); the duty-day email is planned only
+ * before the duty starts.
+ * Returns { ok, error, today, actions:[delcal|email|cal|today|wa], problems:[{row,id,text,key}], cols, headerRow, width, items }.
  */
-function planActions_(rows, today, props, cfg) {
+function planActions_(rows, today, props, cfg, hhmm) {
   cfg = cfg || CFG;
+  hhmm = hhmm || "";
   props = props || {};
   var parsed = parseRows_(rows, cfg);
   var plan = {
@@ -830,7 +1022,15 @@ function planActions_(rows, today, props, cfg) {
       if (r.badDeadline) problem(r, "deadline", r.id + ": Had pengesahan tidak sah (mesti selepas Masa tamat dan tidak lebih awal daripada " +
         LMO_MIN_DEADLINE + "). Had " + r.deadline + " digunakan.");
     }
-    // 3. Duty day: one-tap WhatsApp link for the SU.
+    // 3. Duty day, morning: an email straight to the officer, so nobody has to remember to send anything.
+    if (active && cfg.DUTY_DAY_EMAIL && r.addr && r.days.indexOf(today) >= 0 && r.noDuty.indexOf(today) < 0 && (!hhmm || hhmm < r.timeFrom)) {
+      var dk = "today|" + r.id + "|" + today + "|" + r.addr;
+      if (!props[dk]) {
+        var dm = dutyDayMail_(r, today);
+        plan.actions.push({ type: "today", row: r.row, id: r.id, item: r, key: dk, to: r.email, subject: dm.subject, body: dm.body });
+      }
+    }
+    // 4. Duty day: one-tap WhatsApp link for the SU.
     if (active) {
       var dg = props["digest|" + r.id];
       var waDone = dg ? dg === r.name : !!r.stamps.wa;
@@ -1247,6 +1447,16 @@ function calDetails_(r) {
     "\n\nJadual Bertugas Last Man Out, Jabatan JPPP, KPTM Kuantan (MQS).";
 }
 
+/** Email to the officer on the morning of each duty day (sent by the script, no SU action needed). */
+function dutyDayMail_(r, day) {
+  return {
+    subject: "Hari ini: Pegawai Last Man Out (MQS), " + longDate_(day),
+    body: "Salam " + r.name + ",\n\nPeringatan: tuan/puan bertugas sebagai Pegawai Last Man Out (MQS) hari ini, " + longDate_(day) +
+      ".\n\nSebelum meninggalkan pejabat (sekitar " + r.timeFrom + "–" + r.timeTo + "), sila pastikan:\n" + lmoChecklist_() + paraAfter_(r) +
+      "\n\nTerima kasih.\n" + LMO_MAIL_SIGNOFF
+  };
+}
+
 /** Email to the PIC REMIND_BEFORE minutes before the deadline (section 6). */
 function picReminderMail_(r, day) {
   return {
@@ -1352,7 +1562,7 @@ function esc_(s) {
 }
 
 function actionLabel_(a) {
-  return { email: "emel", cal: "jemputan Google Calendar", delcal: "batal jemputan kalendar", wa: "pautan WhatsApp",
+  return { email: "emel", today: "emel hari bertugas", cal: "jemputan Google Calendar", delcal: "batal jemputan kalendar", wa: "pautan WhatsApp",
     remind: "peringatan Selesai", kjalert: "amaran Ketua Jabatan", noduty: "rekod Tiada tugas" }[a.type] || a.type;
 }
 
@@ -1362,7 +1572,7 @@ function describeConfirm_(conf) {
     var r = a.item;
     if (a.type === "remind") return "- Peringatan Selesai kepada " + r.name + " (" + a.to + "): \"" + a.subject + "\"";
     if (a.type === "kjalert") {
-      var su = (conf.cc || [])[0] || "", to = conf.kj.email || su, cc = ccList_(to, conf.cc || []);
+      var su = (conf.cc || [])[0] || "", to = conf.kj.email || su, cc = ccList_(to, (conf.cc || []).concat(CFG.CC_PIC_ON_KJ && r.addr ? [r.email] : []));
       return "- Amaran kepada " + (conf.kj.email ? "Ketua Jabatan (" + conf.kj.email + ")" : "Setiausaha Jabatan (" + (su || "-") + "; tiada emel KJ)") +
         (cc.length ? ", salinan kepada " + cc.join(", ") : "") + ": " +
         r.name + " belum mengesahkan tugas " + dmy_(a.day) + (a.catchUp ? " (semalam)" : "") + "; rekod \"Tidak disahkan\" dalam tab " + CONF_SHEET;
@@ -1422,7 +1632,7 @@ function buildDigest_(out, audience, info) {
     sent.forEach(function (a) {
       var k = a.row + "|" + (a.to || a.guest);
       if (!byRow[k]) { byRow[k] = { a: a, ch: [] }; order.push(k); }
-      byRow[k].ch.push(a.type === "email" ? "Emel" : "jemputan Google Calendar");
+      byRow[k].ch.push(a.type === "email" ? "Emel" : a.type === "today" ? "Emel hari bertugas" : "jemputan Google Calendar");
     });
     order.forEach(function (k) {
       var g = byRow[k], r = g.a.item;
@@ -1470,7 +1680,7 @@ function describePlan_(plan) {
   var lines = [];
   plan.actions.forEach(function (a) {
     var r = a.item;
-    if (a.type === "email") lines.push("- Emel kepada " + r.name + " (" + a.to + "): \"" + a.subject + "\"");
+    if (a.type === "email" || a.type === "today") lines.push("- " + (a.type === "today" ? "Emel hari bertugas" : "Emel") + " kepada " + r.name + " (" + a.to + "): \"" + a.subject + "\"");
     else if (a.type === "cal") {
       lines.push("- Jemputan Google Calendar kepada " + r.name + " (" + a.guest + "): " + r.days.length + " hari bekerja, " +
         r.timeFrom + "–" + r.timeTo + (r.days.length > 1 ? " (berulang setiap hari)" : ""));
@@ -1503,7 +1713,7 @@ function summary_(r) {
   if (r.error) return "Tiada apa-apa dihantar: " + r.error;
   if (r.dry) return "DRY_RUN aktif: tiada apa-apa dihantar.\n\n" + describePlan_(r.plan);
   var o = r.result, lines = [];
-  var mails = o.sent.filter(function (a) { return a.type === "email"; }).length, cals = o.sent.length - mails;
+  var mails = o.sent.filter(function (a) { return a.type === "email" || a.type === "today"; }).length, cals = o.sent.length - mails;
   if (mails || cals) lines.push("Dihantar: " + mails + " emel, " + cals + " jemputan Google Calendar.");
   if (o.cancelled.length) lines.push("Jemputan kalendar dibatalkan: " + o.cancelled.length + ".");
   if (o.wa.length) {

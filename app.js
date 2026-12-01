@@ -158,6 +158,13 @@
       lmoUpcoming: "Coming up", lmoEmailAuto: function (d) { return "Automatic email " + d; }, lmoEmailOn: function (d) { return "Email " + d; },
       lmoManage: "Manage rota", lmoNeedAct: "Needs action",
       lmoAutoNote: "Automatic via Google Apps Script: email, calendar invitation, Done button and alerts to the Head of Department.",
+      autoAria: "Automatic sending", autoChecking: "Checking the automatic sending…",
+      autoOk: "Automatic sending is running", autoHealed: "Automatic sending was repaired just now",
+      autoLast: function (w) { return "Last daily run: " + w; },
+      autoDown: "Automatic sending is NOT running",
+      autoStoppedSub: "It was stopped in the Google Sheet. Ask the admin to choose Last Man Out › Pasang (sekali sahaja) in the Sheet.",
+      autoDownSub: "Ask the admin to choose Last Man Out › Status automatik in the Google Sheet.",
+      autoUnknown: "Couldn't check the automatic sending", autoUnknownSub: "No internet, or the web app link has changed. Emails still go out if the automation is running.",
       lmoManualNote: "Without the Google Apps Script, send the email, calendar invitation and WhatsApp yourself from this page. The Guide explains how to make it automatic.",
       lmoEmpty: "No rota yet. Import the staff list in Team contacts, then create the rota in Manage rota.",
       lmoNoMore: "No later turns yet. Add a round in Manage rota.",
@@ -397,6 +404,13 @@
       lmoUpcoming: "Akan datang", lmoEmailAuto: function (d) { return "Emel automatik " + d; }, lmoEmailOn: function (d) { return "Emel " + d; },
       lmoManage: "Urus giliran", lmoNeedAct: "Perlu tindakan",
       lmoAutoNote: "Automatik melalui Google Apps Script: emel, jemputan kalendar, butang Selesai dan amaran kepada Ketua Jabatan.",
+      autoAria: "Penghantaran automatik", autoChecking: "Menyemak penghantaran automatik…",
+      autoOk: "Automatik berjalan", autoHealed: "Automatik dipulihkan sendiri sebentar tadi",
+      autoLast: function (w) { return "Larian harian terakhir: " + w; },
+      autoDown: "Automatik TIDAK berjalan",
+      autoStoppedSub: "Ia dihentikan dalam Google Sheet. Minta pentadbir pilih Last Man Out › Pasang (sekali sahaja) dalam Sheet.",
+      autoDownSub: "Minta pentadbir pilih Last Man Out › Status automatik dalam Google Sheet.",
+      autoUnknown: "Status automatik tidak dapat disemak", autoUnknownSub: "Tiada internet, atau pautan web app telah berubah. Emel tetap dihantar jika automatik berjalan.",
       lmoManualNote: "Tanpa Google Apps Script, hantar emel, jemputan kalendar dan WhatsApp sendiri dari halaman ini. Panduan menerangkan cara menjadikannya automatik.",
       lmoEmpty: "Belum ada jadual giliran. Import senarai staf di Kenalan jabatan, kemudian jana jadual di Urus giliran.",
       lmoNoMore: "Belum ada giliran seterusnya. Sambung satu pusingan di Urus giliran.",
@@ -989,7 +1003,7 @@
       if (b.getAttribute("data-view") === view) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
     });
     $("fabWrap").hidden = view !== "mesyuarat";
-    if (view === "lmo") renderLmoTab();
+    if (view === "lmo") { renderLmoTab(); checkAuto(2 * 60000); }
     if (view === "lagi") renderMore();
     if (focus) { $("main").focus({ preventScroll: true }); window.scrollTo(0, 0); }
   }
@@ -2242,7 +2256,7 @@
     if (!b || !rota) return;
     var due = lmoDue(), box = $("lmoActions"), a = document.activeElement;
     var keepK = a && b.contains(a) ? a.getAttribute("data-k") : null;
-    $("lmoBadge").hidden = !(due.length || kjDue().length);
+    $("lmoBadge").hidden = !(due.length || kjDue().length || autoDown());
     b.hidden = !due.length;
     box.textContent = "";
     if (due.length) {
@@ -2721,6 +2735,34 @@
     if (d === today) return ["today", T("dayStToday")];
     return ["none", "–"];
   }
+  /* Health of the Google Apps Script automation: {webUrl}?status=1 answers with times and yes/no only, and
+     re-creates the script's schedule if it has gone missing. Checked at start, on the Last Man Out tab and every 15 minutes. */
+  var autoState = null, autoAt = 0, autoBusy = false;
+  function checkAuto(maxAgeMs) {
+    if (!rota || !rota.gas || !rota.webUrl || autoBusy || !window.fetch) return;
+    if (autoState && Date.now() - autoAt < maxAgeMs) return;
+    autoBusy = true;
+    fetch(rota.webUrl + "?status=1", { cache: "no-store", credentials: "omit", redirect: "follow" })
+      .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+      .then(function (j) { if (!j || j.app !== "lmo-status" || j.error) throw new Error("bad status"); autoState = j; })
+      .catch(function () { autoState = { error: true }; })
+      .then(function () { autoBusy = false; autoAt = Date.now(); renderLmoBanner(); });
+  }
+  function autoDown() { return !!(rota && rota.gas && rota.webUrl && autoState && !autoState.error && !autoState.running); }
+  function stampTs(s) {
+    var m = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2})/.exec(s || "");
+    return m ? new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]).getTime() : 0;
+  }
+  function autoCard() {
+    if (!rota.gas || !rota.webUrl) return null;
+    var s = autoState, li;
+    if (!s) li = lmoCheck("wait", T("autoChecking"), "");
+    else if (s.error) li = lmoCheck("wait", T("autoUnknown"), T("autoUnknownSub"));
+    else if (!s.running) li = lmoCheck("todo", T("autoDown"), s.stopped ? T("autoStoppedSub") : T("autoDownSub"));
+    else li = lmoCheck("ok", s.healed ? T("autoHealed") : T("autoOk"), stampTs(s.lastDaily) ? T("autoLast", whenText(stampTs(s.lastDaily))) : "");
+    return h("section", { class: "card card-auto" + (autoDown() ? " card-act" : ""), "aria-label": T("autoAria") }, [h("ul", { class: "checks" }, [li])]);
+  }
+
   function renderLmoTab() {
     var root = $("lmoBody"), today = todayISO(), now = new Date(), hhmm = pad2(now.getHours()) + ":" + pad2(now.getMinutes());
     var a = document.activeElement, keepK = a && root.contains(a) ? a.getAttribute("data-k") : null;
@@ -2730,6 +2772,9 @@
       root.appendChild(h("div", { class: "card" }, [h("p", { text: T("lmoEmpty") }), h("div", { class: "btn-row mt" }, [manage])]));
       return;
     }
+    // 0. Is the automatic sending running? (shown only when the Google Apps Script is used)
+    var ac = autoCard();
+    if (ac) root.appendChild(ac);
     // 1. What needs doing now (same rows as in the rota tools); the shown turn's notices are in its own card below
     var shown = currentEntry(today) || nextEntry(today);
     var due = lmoDue(today).filter(function (d) { return d.e !== shown; }), pend = kjDue();
@@ -2976,6 +3021,7 @@
   setInterval(function () {
     // Every minute: Last Man Out notices, and the "Selesai not confirmed" banner once the deadline passes
     renderLmoBanner();
+    checkAuto(15 * 60000);
     if (renderKjBanner()) { if ($("rotaDlg").open) renderRota(); if (view === "lmo") renderLmoTab(); }
     var now = todayISO();
     if (now === lastDay) return;
@@ -2997,6 +3043,8 @@
   renderContactOptions();
   applyLang(lang);
   showView("mesyuarat");
+  checkAuto(0);
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) checkAuto(5 * 60000); });
 
   // ?demo=1 loads the example (only when there are no tasks, so real data is never replaced).
   // ?pakej=lmo (the old Last Man Out task pack) is no longer used and is ignored.
