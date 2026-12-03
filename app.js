@@ -136,6 +136,9 @@
       delTask: "Delete task", delConfirmTitle: "Delete this task?",
       delConfirm: function (x) { return "“" + x + "” will be deleted. It can't be brought back (except from a backup)."; },
       taskDeleted: "Task deleted",
+      clearDone: function (n) { return "Remove all done (" + n + ")"; }, clearDoneTitle: "Remove all done tasks?",
+      clearDoneText: function (n) { return n + (n === 1 ? " finished task is" : " finished tasks are") + " removed from the list. Tasks not yet done are not touched. You can undo straight after."; },
+      doneCleared: function (n) { return n + (n === 1 ? " done task removed" : " done tasks removed"); },
       editText: "Edit the task text", editSave: "Save text", textSaved: "Task text saved.",
       taskEyebrow: "Meeting task",
       sendSheetEyebrow: "One message per person", sendTitle: "Send to PICs",
@@ -389,6 +392,9 @@
       delTask: "Padam tugasan", delConfirmTitle: "Padam tugasan ini?",
       delConfirm: function (x) { return "“" + x + "” akan dipadam. Ia tidak boleh dikembalikan selepas ini (kecuali dari sandaran)."; },
       taskDeleted: "Tugasan dipadam",
+      clearDone: function (n) { return "Buang semua yang siap (" + n + ")"; }, clearDoneTitle: "Buang semua tugasan yang siap?",
+      clearDoneText: function (n) { return n + " tugasan yang siap akan dibuang dari senarai. Tugasan yang belum siap tidak terjejas. Anda boleh batalkan sejurus selepas itu."; },
+      doneCleared: function (n) { return n + " tugasan siap dibuang"; },
       editText: "Sunting teks tugasan", editSave: "Simpan teks", textSaved: "Teks tugasan disimpan.",
       taskEyebrow: "Tugasan mesyuarat",
       sendSheetEyebrow: "Satu mesej untuk setiap orang", sendTitle: "Hantar kepada PIC",
@@ -1131,7 +1137,10 @@
       if (g.key === "done") {
         var det = h("details", { class: "group", open: !!meta.doneOpen }, [
           h("summary", { class: "group-head", "data-k": "done-sum" }, [title, h("span", { class: "chev", html: ICONS.chev })]),
-          h("p", { class: "group-help", text: T(g.help) }), ul
+          h("p", { class: "group-help", text: T(g.help) }),
+          h("div", { class: "group-action" }, [svgBtn("btn-sm danger-text", ICONS.trash, T("clearDone", list.length), { "data-k": "clear-done",
+            onclick: function (e) { askClearDone(e.currentTarget); } })]),
+          ul
         ]);
         det.addEventListener("toggle", function () { meta.doneOpen = det.open; saveMeta(); });
         root.appendChild(det);
@@ -1586,12 +1595,40 @@
 
   /* ---------- Delete (asks first) ---------- */
   var delTask = null, lastRemoved = null;
+  var confAction = null;   // set for "Buang semua yang siap"; null = delete delTask
   function askDelete(t, opener) {
     delTask = t;
+    confAction = null;
+    $("confTitle").textContent = T("delConfirmTitle");
     $("confText").textContent = T("delConfirm", t.text);
     openSheet("dlgConfirm", opener);
   }
+  // Remove every finished task from the list at once (Undo in the toast)
+  function askClearDone(opener) {
+    var cutoff = Date.now() - DONE_DAYS * DAY;
+    var fromTasks = tasks.filter(function (t) { return t.done; });
+    var fromArch = archive.filter(function (t) { return t.done && !t.dropped && (t.doneAt || 0) > cutoff; });
+    var n = fromTasks.length + fromArch.length;
+    if (!n) return;
+    confAction = function () {
+      closeSheet("dlgConfirm", true);
+      tasks = tasks.filter(function (t) { return !t.done; });
+      archive = archive.filter(function (t) { return fromArch.indexOf(t) < 0; });
+      save(); renderAll();
+      restoreFocus(null);
+      announce(T("doneCleared", n));
+      toast(T("doneCleared", n), T("undo"), function () {
+        fromTasks.forEach(function (t) { if (!find(t.id)) tasks.push(t); });
+        fromArch.forEach(function (t) { if (archive.indexOf(t) < 0) archive.push(t); });
+        save(); renderAll();
+      });
+    };
+    $("confTitle").textContent = T("clearDoneTitle");
+    $("confText").textContent = T("clearDoneText", n);
+    openSheet("dlgConfirm", opener);
+  }
   $("confYes").addEventListener("click", function () {
+    if (confAction) { var act = confAction; confAction = null; act(); return; }
     var t = delTask;
     closeSheet("dlgConfirm", true);
     var ret = closeSheet("dlgTask", true);
