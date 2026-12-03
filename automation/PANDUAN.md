@@ -322,6 +322,52 @@ Pentadbir KPTM mungkin hanya membenarkan **Anyone within Kolej Poly-Tech MARA**.
 | Mahu hentikan amaran Selesai sahaja | Dalam Apps Script, ubah `CONFIRM: true` kepada `CONFIRM: false`, dan simpan. Notis giliran (emel, kalendar, WhatsApp) diteruskan. |
 | Mahu tukar masa peringatan | `REMIND_BEFORE: 15` (minit sebelum had; `0` = tiada peringatan). Had pengesahan ditetapkan dalam planner. |
 
+## 12. Modul 1: Pautan Siap untuk tugasan mesyuarat
+
+Skrip yang sama juga menjaga **tugasan mesyuarat** (Modul 1 planner). Tiada skrip lain perlu dipasang.
+
+### 12.1 Apa yang berlaku
+
+| Bila | Apa berlaku | Siapa terima |
+|---|---|---|
+| SU menghantar tugasan kepada PIC (WhatsApp/emel dari planner) | Mesej disertakan **pautan peribadi**. Planner menyalin tugasan itu ke tab **Tugasan** dalam Sheet | PIC |
+| PIC siap | PIC tekan pautan, tulis **catatan ringkas** (wajib) dan tekan **Hantar: Tugasan siap** | SU menerima emel dengan catatan PIC; planner menanda tugasan **Siap** sendiri |
+| **Sehari sebelum tarikh akhir** (sekitar 7 pagi) | Emel peringatan dengan pautan Siap, jika belum siap. Jika terlepas, dihantar pada tarikh akhir | PIC (balasan sampai kepada SU) |
+| Hari bekerja **selepas tarikh akhir**, jika PIC belum lapor siap | Emel amaran | **Ketua Jabatan**, salinan kepada SU, pentadbir dan PIC |
+| PIC lapor siap selepas amaran | Emel susulan | Ketua Jabatan, salinan kepada SU |
+
+- Hanya tugasan yang **dihantar dengan pautan** terlibat. Tugasan lama (sebelum pautan diaktifkan) tidak menerima peringatan atau amaran.
+- Tugasan tanpa tarikh akhir: pautan Siap tetap berfungsi, tetapi tiada peringatan atau amaran automatik. Dalam planner, butang peringatan muncul selepas 2 hari bekerja tanpa balasan.
+- Tugasan yang dipadam dalam planner ditanda **Dibatalkan** dalam Sheet; tiada peringatan atau amaran lagi.
+- **Salin maklum balas** (planner › Mesyuarat › kumpulan Siap) menyalin semua catatan PIC, mengikut mesyuarat, untuk ditampal dalam senarai maklum balas.
+
+### 12.2 Pasang (sekali sahaja, kira-kira 5 minit)
+
+1. Buka Google Sheet giliran › **Sambungan › Apps Script** (Extensions › Apps Script).
+2. Padam semua kod lama dalam `LastManOut.gs` (Ctrl+A, Delete), tampal kod terkini dari GitHub (`automation/LastManOut.gs`, butang **Copy raw file**), dan tekan **Simpan** (ikon cakera).
+3. **Deploy › Manage deployments** (Urus deployment) › ikon pensel (**Edit**) › **Version: New version** › **Deploy**. Jangan buat *New deployment*: URL mesti kekal sama.
+4. Kembali ke Sheet dan muat semula halaman (Ctrl+R). Pilih **Last Man Out › Kunci planner (Tugasan)**. Kali pertama, Google mungkin meminta kebenaran: tekan **Continue** dan **Allow**.
+5. Kotak yang terbuka mengandungi butang **Aktifkan pautan Siap dalam planner**. Tekan butang itu pada komputer atau telefon yang digunakan untuk planner (selepas log masuk). Planner membuka **Lagi › Pautan Siap PIC** dan menunjukkan **Aktif · disegerak**.
+   - Cara lain: salin **URL web app** dan **Kunci** dari kotak itu ke planner: **Lagi › Pautan Siap PIC › Simpan dan uji**.
+   - Ulang langkah ini pada setiap peranti planner yang menghantar tugasan kepada PIC.
+6. Tab **Tugasan** dicipta sendiri dalam Sheet. Jangan ubah lajur **ID** dan **Kod**; lajur lain boleh dibaca, dan anda boleh menambah lajur sendiri di sebelah kanan.
+
+### 12.3 Uji dengan selamat
+
+- **Last Man Out › Uji tanpa hantar**, tulis tarikh esok: kotak itu menyenaraikan peringatan dan amaran tugasan yang **akan** dihantar. Tiada apa-apa dihantar.
+- Hantar satu tugasan ujian kepada diri sendiri dari planner, buka pautan dalam mesej, tulis catatan dan tekan **Hantar: Tugasan siap**. Dalam beberapa minit (atau tekan **Segerak sekarang** dalam Lagi › Pautan Siap PIC), tugasan itu ditanda Siap dalam planner bersama catatan anda.
+
+### 12.4 Masalah lazim (Pautan Siap)
+
+| Mesej dalam planner | Apa perlu dibuat |
+|---|---|
+| *Kunci salah* | Kunci telah ditukar dalam Sheet. Pilih Last Man Out › Kunci planner (Tugasan) › **YES**, dan tekan butang Aktifkan semula. |
+| *Skrip belum ada kunci* | Langkah 12.2 nombor 4 belum dibuat. |
+| *Skrip versi lama* | Langkah 12.2 nombor 2 dan 3 belum dibuat (kod baharu belum di-deploy sebagai versi baharu). |
+| *Skrip tidak dapat dihubungi* | Tiada internet, atau URL web app salah. Semak URL dalam Pautan Siap PIC. |
+| PIC melihat *"Pautan ini tidak sah"* | Tugasan dipadam dalam planner, atau planner belum menyegerak (tunggu seminit dan buka pautan semula). |
+| Mahu berhenti menggunakan pautan Siap | Planner › Lagi › Pautan Siap PIC › Tetapan › **Matikan**. Mesej selepas itu tidak lagi disertakan pautan. |
+
 ---
 
 ## Privasi data staf (PDPA)
@@ -329,5 +375,7 @@ Pentadbir KPTM mungkin hanya membenarkan **Anyone within Kolej Poly-Tech MARA**.
 - Google Sheet ini mengandungi nama, emel dan nombor telefon staf. **Jangan kongsi** dengan orang yang tidak berkenaan.
 - **Jangan muat naik** fail CSV ahli atau CSV giliran ke GitHub atau tempat awam.
 - Planner dan skrip ini tidak menghantar data ke mana-mana pelayan lain. Emel dan jemputan dihantar daripada akaun pentadbir terus kepada pegawai bertugas, SU dan (untuk amaran) Ketua Jabatan sahaja.
+- Jika Pautan Siap PIC diaktifkan, planner menyalin tugasan yang dihantar dengan pautan (teks tugasan, nama dan emel PIC, tarikh akhir, nama mesyuarat) ke tab **Tugasan** dalam Sheet ini sahaja. Catatan PIC disimpan di situ dan dihantar kepada SU.
+- **Kunci planner** membolehkan sesiapa menghantar tugasan ke Sheet ini. Jangan kongsi kunci itu atau pautan Aktifkan; jika terdedah, buat kunci baharu (Kunci planner (Tugasan) › **NO**).
 - Adalah baik untuk memaklumkan staf bahawa emel kerja dan No. WhatsApp mereka digunakan untuk peringatan giliran Last Man Out.
 - Halaman butang Selesai hanya memaparkan nama pegawai kepada orang yang memegang pautan peribadi dengan kod yang betul. Jangan kongsi pautan pegawai lain.

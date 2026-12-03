@@ -538,6 +538,7 @@ test("onOpen adds the Last Man Out menu", () => {
     "Pautan Selesai (web app) -> showWebAppUrl",
     "Emel Ketua Jabatan -> setKjEmail",
     "Emel Setiausaha (WhatsApp) -> setSuEmail",
+    "Kunci planner (Tugasan) -> taskKeyMenu",
     "Henti automatik -> uninstall"
   ]);
   for (const i of gas.rec.menus[0].items) if (i.fn) assert.equal(typeof gas.ctx[i.fn], "function", i.fn + " exists");

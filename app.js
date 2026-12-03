@@ -200,12 +200,14 @@
       waAria: function (n, x) { return "Send on WhatsApp to " + n + ": " + x; },
       mailAria: function (n, x) { return "Send email to " + n + ": " + x; },
       msgSubject: function (x) { return "Task for your action: " + x; },
-      msgBody: function (name, text, due, cal) {
-        return "Hi " + name + ",\n\nA task for your action:\n*" + text + "*" +
-          (due ? "\nDue: " + due : "") + (cal ? "\n\nAdd it to Google Calendar:\n" + cal : "") + "\n\nThank you.";
+      msgBody: function (name, text, due, cal, link) {
+        return "Hi " + name + ",\n\nA task for your action:\n*" + text + "*" + (due ? "\nDue: " + due : "") +
+          (link ? "\n\nWhen it is done, open this link and write a short note:\n" + link +
+            (due ? "\nIf it is not done by the due date, the Head of Department is told automatically." : "") : "") +
+          (cal ? "\n\nAdd it to Google Calendar:\n" + cal : "") + "\n\nThank you.";
       },
       contacts: "Team contacts",
-      contactsNote: "Saved on this device only. Never uploaded anywhere. Included in Save a backup.",
+      contactsNote: "Saved on this device. With Siap links on, the name and email of each PIC given a link are also copied to your department's Google Sheet. Included in Save a backup.",
       cName: "Name", cPhone: "WhatsApp no.", cEmail: "Email", cSave: "Save", cUpdate: "Update", cCancel: "Cancel",
       cImport: "Import CSV", cTemplate: "CSV template", cExport: "Export CSV", cSearch: "Search contacts",
       cCsvHelp: "CSV columns: Name, WhatsApp no., Email, Role, Programme, LMO rota (Yes/No). Only the name is required. Save from Excel or Google Sheets as .csv.",
@@ -217,17 +219,43 @@
       cDelete: function (n) { return "Delete " + n + " from contacts?"; },
       cSaved: function (n) { return n + " saved"; }, cEdit: "Edit", cDel: "Delete",
       cCount: function (n) { return n + (n === 1 ? " contact" : " contacts"); },
-      groupBody: function (name, from, lines) {
-        return "Hi " + name + ",\n\n" + (from ? "Action items from " + from + ":" : "Tasks for your action:") + "\n\n" + lines + "\n\nThank you.";
+      groupBody: function (name, from, lines, foot) {
+        return "Hi " + name + ",\n\n" + (from ? "Action items from " + from + ":" : "Tasks for your action:") + "\n\n" + lines + (foot ? "\n\n" + foot : "") + "\n\nThank you.";
       },
+      groupFoot: "When a task is done, open its link and write a short note. If it is not done by the due date, the Head of Department is told automatically.",
+      siapShort: "Report done",
       groupSubject: function (from, n) { return (from ? from + ": " : "") + n + (n === 1 ? " task" : " tasks") + " for your action"; },
       nOpen: function (n) { return n + (n === 1 ? " open task" : " open tasks"); },
       dueShort: "Due",
       todayW: "today", yesterdayW: "yesterday", daysAgo: function (n) { return n + " days ago"; },
-      remindMsg: function (name, text, n, date) {
+      remindMsg: function (name, text, n, date, link) {
         var when = n < 0 ? "was due on " + date + " (" + (-n) + (n === -1 ? " day" : " days") + " ago)" : n === 0 ? "is due today (" + date + ")" : n === 1 ? "is due tomorrow (" + date + ")" : "is due on " + date;
-        return "Hi " + name + ",\n\nA friendly reminder: *" + text + "* " + when + ".\n\nCould you share the latest status? Thank you.";
+        return "Hi " + name + ",\n\nA friendly reminder: *" + text + "* " + when + "." +
+          (link ? "\n\nWhen it is done, open this link and write a short note:\n" + link + "\n\nThank you." : "\n\nCould you share the latest status? Thank you.");
       },
+      remindDueTomorrow: "Due tomorrow.", remindDueToday: "Due today.",
+      autoRem: function (w) { return "Automatic email reminder sent " + w + "."; },
+      taskKjTold: function (w) { return "Head of Department told " + w + " (not reported done)."; },
+      siapWait: function (w) { return "Siap link sent " + w + ". When the PIC reports it done, this updates by itself."; },
+      picDoneBy: function (w) { return "Reported done by the PIC · " + w; },
+      picNoteH: "PIC's note", picNotePill: "PIC note", copy: "Copy", copied: "Copied.", copyFail: "Could not copy. Select the text and copy it yourself.",
+      copyFb: function (n) { return "Copy feedback (" + n + (n === 1 ? " task)" : " tasks)"); },
+      fbTitle: function (d) { return "Feedback on meeting tasks (" + d + ")"; },
+      fbPic: "PIC", fbDone: "Done", fbNote: "Feedback", fbNoNote: "(no note from the PIC)", fbOther: "Other tasks",
+      picDoneToast: function (n) { return n === 1 ? "1 task reported done by its PIC." : n + " tasks reported done by their PICs."; },
+      mSiap: "Siap links for PICs",
+      siapIntro: "Your messages carry a personal link: the PIC reports the task done with a short note, and it is marked done here. The PIC gets an email reminder one day before the due date; if it is still not done after it, the Head of Department is told. Needs the Google Sheet script (see the Guide).",
+      siapOnSub: function (w) { return "On · " + w; }, siapOffSub: "Off", siapNever: "not synced yet", siapLast: function (w) { return "synced " + w; },
+      siapUrl: "Web app URL", siapKey: "Key", siapKeyHint: "In the Google Sheet: Last Man Out › Kunci planner (Tugasan).",
+      siapSave: "Save and test", siapChecking: "Checking the connection…", siapNow: "Sync now", siapOffBtn: "Turn off", siapEdit: "Settings",
+      siapOk: "Connected. Siap links are on.", siapOffDone: "Siap links turned off. Messages no longer carry a link.",
+      siapErrKey: "The key is wrong. Copy it again from the Sheet.",
+      siapErrNoKey: "The script has no key yet. In the Sheet choose Last Man Out › Kunci planner (Tugasan).",
+      siapErrNet: "Could not reach the script. Check the internet and the URL.",
+      siapErrOld: "The script is an older version. Paste the new code in Apps Script and deploy a new version (Guide).",
+      siapBadKey: "That key does not look right. Copy it again from the Sheet.",
+      siapFromLink: "Siap links set up from the Sheet. Checking the connection…",
+      footSiap: "Tasks sent with a Siap link (task, PIC, PIC's email, due date) are copied to your department's private Google Sheet. Everything else stays on this device.",
       askMsg: function (name, lines) {
         return "Hi " + name + ",\n\nCould you share the status of these tasks?\n\n" + lines +
           "\n\nReply with the task number and a letter:\nA = Not started, B = In progress, C = Done, D = Need help\nExample: 1C, 2B\n\nThank you.";
@@ -462,12 +490,14 @@
       waAria: function (n, x) { return "Hantar WhatsApp kepada " + n + ": " + x; },
       mailAria: function (n, x) { return "Hantar emel kepada " + n + ": " + x; },
       msgSubject: function (x) { return "Tugasan untuk tindakan: " + x; },
-      msgBody: function (name, text, due, cal) {
-        return "Salam " + name + ",\n\nTugasan untuk tindakan tuan/puan:\n*" + text + "*" +
-          (due ? "\nTarikh akhir: " + due : "") + (cal ? "\n\nTambah ke Google Calendar:\n" + cal : "") + "\n\nTerima kasih.";
+      msgBody: function (name, text, due, cal, link) {
+        return "Salam " + name + ",\n\nTugasan untuk tindakan tuan/puan:\n*" + text + "*" + (due ? "\nTarikh akhir: " + due : "") +
+          (link ? "\n\nSelepas siap, tekan pautan ini dan tulis catatan ringkas:\n" + link +
+            (due ? "\nJika belum siap selepas tarikh akhir, Ketua Jabatan akan dimaklumkan secara automatik." : "") : "") +
+          (cal ? "\n\nTambah ke Google Calendar:\n" + cal : "") + "\n\nTerima kasih.";
       },
       contacts: "Kenalan jabatan",
-      contactsNote: "Disimpan dalam peranti ini sahaja. Tidak dimuat naik ke mana-mana. Termasuk dalam Simpan sandaran.",
+      contactsNote: "Disimpan dalam peranti ini. Jika Pautan Siap PIC aktif, nama dan emel PIC yang diberi pautan turut disalin ke Google Sheet jabatan. Termasuk dalam Simpan sandaran.",
       cName: "Nama", cPhone: "No. WhatsApp", cEmail: "Emel", cSave: "Simpan", cUpdate: "Kemas kini", cCancel: "Batal",
       cImport: "Import CSV", cTemplate: "Templat CSV", cExport: "Eksport CSV", cSearch: "Cari kenalan",
       cCsvHelp: "Lajur CSV: Nama, No. WhatsApp, Emel, Jawatan, Program, Giliran LMO (Ya/Tidak). Hanya nama yang wajib. Simpan dari Excel atau Google Sheets sebagai .csv.",
@@ -479,17 +509,43 @@
       cDelete: function (n) { return "Padam " + n + " daripada kenalan?"; },
       cSaved: function (n) { return n + " disimpan"; }, cEdit: "Sunting", cDel: "Padam",
       cCount: function (n) { return n + " kenalan"; },
-      groupBody: function (name, from, lines) {
-        return "Salam " + name + ",\n\n" + (from ? "Tindakan daripada " + from + ":" : "Tugasan untuk tindakan tuan/puan:") + "\n\n" + lines + "\n\nTerima kasih.";
+      groupBody: function (name, from, lines, foot) {
+        return "Salam " + name + ",\n\n" + (from ? "Tindakan daripada " + from + ":" : "Tugasan untuk tindakan tuan/puan:") + "\n\n" + lines + (foot ? "\n\n" + foot : "") + "\n\nTerima kasih.";
       },
+      groupFoot: "Selepas setiap tugasan siap, tekan pautannya dan tulis catatan ringkas. Jika belum siap selepas tarikh akhir, Ketua Jabatan akan dimaklumkan secara automatik.",
+      siapShort: "Lapor siap",
       groupSubject: function (from, n) { return (from ? from + ": " : "") + n + " tugasan untuk tindakan"; },
       nOpen: function (n) { return n + " tugasan belum selesai"; },
       dueShort: "Tarikh akhir",
       todayW: "hari ini", yesterdayW: "semalam", daysAgo: function (n) { return n + " hari lepas"; },
-      remindMsg: function (name, text, n, date) {
+      remindMsg: function (name, text, n, date, link) {
         var when = n < 0 ? "sepatutnya siap pada " + date + " (lewat " + (-n) + " hari)" : n === 0 ? "perlu disiapkan hari ini (" + date + ")" : n === 1 ? "perlu disiapkan esok (" + date + ")" : "perlu disiapkan pada " + date;
-        return "Salam " + name + ",\n\nPeringatan mesra: tugasan *" + text + "* " + when + ".\n\nBoleh kongsi status terkini? Terima kasih.";
+        return "Salam " + name + ",\n\nPeringatan mesra: tugasan *" + text + "* " + when + "." +
+          (link ? "\n\nSelepas siap, tekan pautan ini dan tulis catatan ringkas:\n" + link + "\n\nTerima kasih." : "\n\nBoleh kongsi status terkini? Terima kasih.");
       },
+      remindDueTomorrow: "Tarikh akhir esok.", remindDueToday: "Tarikh akhir hari ini.",
+      autoRem: function (w) { return "Peringatan emel automatik dihantar " + w + "."; },
+      taskKjTold: function (w) { return "Ketua Jabatan dimaklumkan " + w + " (belum dilaporkan siap)."; },
+      siapWait: function (w) { return "Pautan Siap dihantar " + w + ". Apabila PIC lapor siap, status dikemas kini sendiri."; },
+      picDoneBy: function (w) { return "Dilaporkan siap oleh PIC · " + w; },
+      picNoteH: "Catatan PIC", picNotePill: "Catatan PIC", copy: "Salin", copied: "Disalin.", copyFail: "Tidak dapat menyalin. Pilih teks dan salin sendiri.",
+      copyFb: function (n) { return "Salin maklum balas (" + n + " tugasan)"; },
+      fbTitle: function (d) { return "Maklum balas tugasan mesyuarat (" + d + ")"; },
+      fbPic: "PIC", fbDone: "Siap", fbNote: "Maklum balas", fbNoNote: "(tiada catatan PIC)", fbOther: "Tugasan lain",
+      picDoneToast: function (n) { return n + " tugasan dilaporkan siap oleh PIC."; },
+      mSiap: "Pautan Siap PIC",
+      siapIntro: "Mesej kepada PIC disertakan pautan peribadi: PIC lapor siap dengan catatan ringkas, dan tugasan ditanda siap di sini. PIC menerima peringatan emel sehari sebelum tarikh akhir; jika masih belum siap selepasnya, Ketua Jabatan dimaklumkan. Perlu skrip Google Sheet (lihat Panduan).",
+      siapOnSub: function (w) { return "Aktif · " + w; }, siapOffSub: "Belum aktif", siapNever: "belum disegerak", siapLast: function (w) { return "disegerak " + w; },
+      siapUrl: "URL web app", siapKey: "Kunci", siapKeyHint: "Dalam Google Sheet: Last Man Out › Kunci planner (Tugasan).",
+      siapSave: "Simpan dan uji", siapChecking: "Menyemak sambungan…", siapNow: "Segerak sekarang", siapOffBtn: "Matikan", siapEdit: "Tetapan",
+      siapOk: "Bersambung. Pautan Siap aktif.", siapOffDone: "Pautan Siap dimatikan. Mesej tidak lagi disertakan pautan.",
+      siapErrKey: "Kunci salah. Salin semula dari Sheet.",
+      siapErrNoKey: "Skrip belum ada kunci. Dalam Sheet, pilih Last Man Out › Kunci planner (Tugasan).",
+      siapErrNet: "Skrip tidak dapat dihubungi. Semak internet dan URL.",
+      siapErrOld: "Skrip versi lama. Tampal kod baharu dalam Apps Script dan deploy versi baharu (Panduan).",
+      siapBadKey: "Kunci itu nampak tidak betul. Salin semula dari Sheet.",
+      siapFromLink: "Pautan Siap ditetapkan dari Sheet. Menyemak sambungan…",
+      footSiap: "Tugasan yang dihantar dengan pautan Siap (tugasan, PIC, emel PIC, tarikh akhir) disalin ke Google Sheet jabatan anda (peribadi). Selain itu, semua data kekal dalam peranti ini.",
       askMsg: function (name, lines) {
         return "Salam " + name + ",\n\nBoleh kongsi status tugasan berikut?\n\n" + lines +
           "\n\nBalas dengan nombor tugasan dan huruf:\nA = Belum mula, B = Sedang buat, C = Siap, D = Perlukan bantuan\nContoh: 1C, 2B\n\nTerima kasih.";
@@ -670,6 +726,14 @@
     if (n.done && !n.doneQ) n.doneQ = n.q;
     if (!n.done) { n.doneAt = null; n.doneQ = null; }
     if (typeof t.grp === "string" && /^[A-Za-z0-9_-]{4,40}$/.test(t.grp)) n.grp = t.grp;   // one instruction to several PICs
+    // Siap link (Modul 1): the PIC reports done with a note; reminders and the KJ alert come from the Sheet script
+    if (typeof t.code === "string" && /^[A-Za-z0-9_-]{16,64}$/.test(t.code)) n.code = t.code;
+    if (num(t.linkAt)) n.linkAt = t.linkAt;
+    if (num(t.picDoneAt)) n.picDoneAt = t.picDoneAt;
+    if (typeof t.picNote === "string" && t.picNote.trim()) n.picNote = t.picNote.trim().slice(0, 1000);
+    if (num(t.autoRemAt)) n.autoRemAt = t.autoRemAt;
+    if (num(t.kjAt)) n.kjAt = t.kjAt;
+    if (n.done && t.doneBy === "pic") n.doneBy = "pic";
     if (num(t.archivedAt)) n.archivedAt = t.archivedAt;
     if (t.dropped === true) n.dropped = true;
     return n;
@@ -861,6 +925,7 @@
     tasks.forEach(function (t) { t.q = legacyQ(t); if (t.done) t.doneQ = t.q; });
     var ok = writeJSON(KEY, tasks) && writeJSON(ARCHIVE_KEY, archive);
     if (!ok) showToast(T("saveFail"), false);
+    siapSoon();
     return ok;
   }
   function saveMeta() { writeJSON(META_KEY, meta); }
@@ -878,6 +943,7 @@
     t.done = done;
     t.doneAt = done ? Date.now() : null;
     t.doneQ = done ? t.q : null;
+    delete t.doneBy;
   }
 
   /* ================================================================
@@ -1102,6 +1168,7 @@
     else if (t.date && st !== "done" && daysUntil(t.date) <= 1) pills.push(pill("amber", daysUntil(t.date) === 0 ? T("pillToday") : T("pillTomorrow")));
     if (needsHelp(t) && st !== "done") pills.push(pill("amber", T("needHelp"), ICONS.help));
     if (st === "knows" && t.ackVia === "link") pills.push(pill("green", T("ackByLink"), ICONS.check));
+    if (st === "done" && t.picNote) pills.push(pill("green", T("picNotePill"), ICONS.check));
     var gn = groupOf(t).length;
     if (gn > 1) pills.push(pill("grey", T("grpPill", gn), ICONS.person));
     if (inPic) pills.push(st === "unsent" ? pill("grey", T("gUnsent")) : st === "waiting" ? pill("amber", T("gWaiting")) :
@@ -1150,6 +1217,8 @@
         var det = h("details", { class: "group", open: !!meta.doneOpen }, [
           h("summary", { class: "group-head", "data-k": "done-sum" }, [title, h("span", { class: "chev", html: ICONS.chev })]),
           h("p", { class: "group-help", text: T(g.help) }),
+          list.some(function (t) { return t.picNote; }) ? h("div", { class: "group-action" }, [
+            h("button", { class: "btn btn-sm", type: "button", "data-k": "copy-fb", text: T("copyFb", list.length), onclick: function () { copyText(feedbackText(list)); } })]) : null,
           ul
         ]);
         det.addEventListener("toggle", function () { meta.doneOpen = det.open; saveMeta(); });
@@ -1189,6 +1258,7 @@
     list.forEach(function (t) {
       if (!t.notifiedAt) { t.notifiedAt = now; t.sentVia = via; }
       if (src && !t.src) t.src = src;
+      if (siapOn() && t.code && !t.linkAt) t.linkAt = now;   // the message carried the Siap link
     });
     save();
   }
@@ -1451,16 +1521,16 @@
   var curTask = null;
   function taskMsg(t, c) {
     var calUrl = t.date ? gcalUrl(t, c && c.email) : "";
-    return T("msgBody", c ? c.name : t.who, t.text, t.date ? longDate(t.date) : "", calUrl);
+    return T("msgBody", c ? c.name : t.who, t.text, t.date ? longDate(t.date) : "", calUrl, siapLink(t));
   }
   // WhatsApp / email buttons for one task. kind: "send" (first message or again) | "remind"
   function taskButtons(t, kind, key) {
     var c = contactFor(t.who), out = [], name = c ? c.name : t.who;
-    var msg = kind === "remind" ? T("remindMsg", name, t.text, t.date ? daysUntil(t.date) : 0, t.date ? longDate(t.date) : "") : taskMsg(t, c);
+    var msg = kind === "remind" ? T("remindMsg", name, t.text, t.date ? daysUntil(t.date) : 0, t.date ? longDate(t.date) : "", siapLink(t)) : taskMsg(t, c);
     var subject = kind === "remind" ? T("remindSubject", t.text) : T("msgSubject", t.text);
     function after(via) {
       return function () {
-        if (kind === "remind") { t.remindedAt = Date.now(); save(); }
+        if (kind === "remind") { t.remindedAt = Date.now(); if (siapOn() && t.code && !t.linkAt) t.linkAt = t.remindedAt; save(); }
         else markSent([t], via);
         setTimeout(function () { renderAll(); renderTask(t); announce(T("sentOne", viaText(via), firstName(name))); }, 0);
       };
@@ -1533,11 +1603,13 @@
 
       if (st === "unsent") steps.push({ title: T("stepAck") });
       else if (st === "waiting") {
-        var n = workdaysSince(t.notifiedAt), stale = n >= 2 || late;
+        // Reminder: one day before the due date (no due date: after 2 working days without a reply)
+        var n = workdaysSince(t.notifiedAt), dl = t.date ? daysUntil(t.date) : null, stale = dl !== null ? dl <= 1 : n >= 2;
         var act = [svgBtn("btn-ok", ICONS.check, T("knowsLong"), { "data-k": "t-knows", onclick: function () { markKnows(t, "su"); } }),
           h("p", { class: "hint", text: T("knowsHint") })];
         if (stale) {
-          act.push(h("p", { class: "step-sub stale" }, [h("strong", { text: T("noReply", Math.max(n, 1)) }), document.createTextNode(" " + T("remindLead"))]));
+          var lead = dl === null ? T("noReply", Math.max(n, 1)) : dl < 0 ? T("lateN", -dl) + "." : dl === 0 ? T("remindDueToday") : T("remindDueTomorrow");
+          act.push(h("p", { class: "step-sub stale" }, [h("strong", { text: lead }), document.createTextNode(" " + T("remindLead"))]));
           act.push(taskButtons(t, "remind", "t-rem"));
         } else act.push(peek(T("resend"), [taskButtons(t, "send", "t-again")]));
         steps.push({ now: true, title: T("stepAck"), sub: T("notConfirmed", ago(t.notifiedAt)), act: act });
@@ -1546,13 +1618,13 @@
         steps.push({ done: true, title: T("stepAck"), sub: by + (t.ackAt ? " · " + whenText(t.ackAt) : "") });
       }
     }
-    if (st === "done") steps.push({ done: true, title: T("stepDone"), sub: whenText(t.doneAt),
+    if (st === "done") steps.push({ done: true, title: T("stepDone"), sub: t.doneBy === "pic" ? T("picDoneBy", whenText(t.picDoneAt || t.doneAt)) : whenText(t.doneAt),
       act: [h("button", { class: "btn btn-quiet btn-sm", type: "button", "data-k": "t-reopen", text: T("reopen"), onclick: function () {
         setDone(t, false); save(); renderAll(); renderTask(t); announce(T("reopened")); $("taskTitle").focus();
       } })] });
     else if (st === "knows" || st === "nopic") steps.push({ now: st === "knows", title: T("stepDone"), sub: t.date ? T("dueOn", shortDay(t.date)) : "",
       act: [svgBtn("btn-primary", ICONS.check, T("markDone"), { "data-k": "t-done", onclick: function () { doneTask(t); } })]
-        .concat(st === "knows" ? [peek(late ? T("remindLate") : T("askOrRemind"), [taskButtons(t, "remind", "t-rem2")], late)] : []) });
+        .concat(st === "knows" ? [peek(t.date && daysUntil(t.date) <= 1 ? T("remindLate") : T("askOrRemind"), [taskButtons(t, "remind", "t-rem2")], !!t.date && daysUntil(t.date) <= 1)] : []) });
     else steps.push({ title: T("stepDone") });
 
     body.appendChild(h("h3", { class: "section-title", text: T("statusH") }));
@@ -1568,6 +1640,17 @@
       if (s.now) li.setAttribute("aria-current", "step");
       return li;
     })));
+    // Siap link: what the Sheet script has done, and the PIC's note
+    var log = [];
+    if (st !== "done" && t.linkAt && siapOn()) log.push(T("siapWait", whenText(t.linkAt)));
+    if (t.autoRemAt) log.push(T("autoRem", whenText(t.autoRemAt)));
+    if (t.kjAt) log.push(T("taskKjTold", whenText(t.kjAt)));
+    if (log.length) body.appendChild(h("ul", { class: "auto-log" }, log.map(function (x) { return h("li", { text: x }); })));
+    if (t.picNote) {
+      body.appendChild(h("h3", { class: "section-title", text: T("picNoteH") }));
+      body.appendChild(h("div", { class: "msg pic-note", "data-k": "t-note", text: t.picNote }));
+      body.appendChild(h("button", { class: "btn btn-sm", type: "button", "data-k": "t-note-copy", text: T("copy"), onclick: function () { copyText(t.picNote); } }));
+    }
 
     // Needs help switch, edit text, delete
     if (t.who && st !== "done") {
@@ -1718,10 +1801,13 @@
     return groups.sort(function (a, b) { return a.name.localeCompare(b.name); });
   }
   function groupMessage(g, from) {
-    var lines = g.tasks.map(function (t, i) {
-      return (i + 1) + ". *" + t.text + "*" + (t.date ? "\n   " + T("dueShort") + ": " + longDate(t.date) : "");
+    var any = false, lines = g.tasks.map(function (t, i) {
+      var link = siapLink(t);
+      if (link) any = true;
+      return (i + 1) + ". *" + t.text + "*" + (t.date ? "\n   " + T("dueShort") + ": " + longDate(t.date) : "") +
+        (link ? "\n   " + T("siapShort") + ": " + link : "");
     }).join("\n");
-    return T("groupBody", g.name, from, lines);
+    return T("groupBody", g.name, from, lines, any ? T("groupFoot") : "");
   }
   function renderSendAll() {
     var root = $("sendList"), from = $("sendFrom").value.trim();
@@ -2017,6 +2103,7 @@
   // Shared contracts with automation/LastManOut.gs (see ADDENDUM "Selesai"): personal link {webUrl}?t={ID}&k={code}
   var WEBAPP_RE = /^https:\/\/script\.google\.com\/(macros|a\/macros\/[a-z0-9.-]+)\/s\/[A-Za-z0-9_-]+\/exec$/;
   var CODE_RE = /^[A-Za-z0-9_-]{16,64}$/;
+  var TKEY_RE = /^[A-Za-z0-9_-]{16,80}$/;   // key for sending meeting tasks to the Sheet (menu Kunci planner)
   var DEADLINE_MIN = "17:15";
   var GUIDE_URL = "https://github.com/hafizi-ui/planner/blob/main/automation/PANDUAN.md";
   // Shared contract with automation/LastManOut.gs (Google Sheet tab "Giliran"): keep these exact
@@ -2067,6 +2154,7 @@
       timeFrom: timeFrom, timeTo: timeTo,
       deadline: TIME_RE.test(r.deadline) && r.deadline >= low ? r.deadline : maxTime("18:30", low),
       webUrl: typeof r.webUrl === "string" && WEBAPP_RE.test(r.webUrl.trim()) ? r.webUrl.trim() : "",
+      taskKey: typeof r.taskKey === "string" && TKEY_RE.test(r.taskKey.trim()) ? r.taskKey.trim() : "",   // Siap links (Modul 1)
       // Days before this date are never reported to the Head of Department (set when an older rota is upgraded)
       confirmFrom: typeof r.confirmFrom === "string" && ISO_DATE.test(r.confirmFrom) ? r.confirmFrom : (r.v !== 2 && hasOld ? todayISO() : ""),
       gas: r.gas === true, changedAt: num(r.changedAt), exportedAt: num(r.exportedAt), entries: [] };
@@ -2108,7 +2196,12 @@
   // except that a notice sent on either device counts as sent
   function mergeRota(incoming) {
     var inc = normRota(incoming);
-    if (!rota.entries.length) { rota = inc; saveRota(); return; }
+    if (!rota.entries.length) {
+      if (!inc.webUrl && rota.webUrl) { inc.webUrl = rota.webUrl; inc.taskKey = rota.taskKey; }
+      rota = inc; saveRota(); return;
+    }
+    if (!rota.webUrl && inc.webUrl) rota.webUrl = inc.webUrl;
+    if (!rota.taskKey && inc.taskKey && rota.webUrl === inc.webUrl) rota.taskKey = inc.taskKey;
     var byId = Object.create(null), added = 0;
     rota.entries.forEach(function (e) { byId[e.id] = e; });
     inc.entries.forEach(function (x) {
@@ -2981,8 +3074,225 @@
   /* ================================================================
      Lagi (More): contacts, backup, language, theme, install, guide
      ================================================================ */
+  /* ================================================================
+     Siap links (Modul 1). Each message to a PIC carries {webUrl}?task={id}&k={code}: the PIC reports the task done
+     with a short note on the Google Sheet script's page (automation/LastManOut.gs, tab "Tugasan"). The script also
+     emails the PIC a reminder one day before the due date and tells the Head of Department when it is late.
+     The planner sends the tasks that went out with a link (POST, protected by the key from the Sheet menu) and
+     reads back what each PIC did. Nothing is sent while the key is empty.
+     ================================================================ */
+  var TASK_ID_RE = /^[A-Za-z0-9_-]{1,64}$/, SIAP_KEY = "eisenhower-planner:siap";
+  var siapMeta = null, siapTimer = null, siapRun = null;
+  function siapOn() { return !!(rota && rota.webUrl && rota.taskKey); }
+  function siapLink(t) {
+    if (!siapOn() || !TASK_ID_RE.test(t.id)) return "";
+    if (!CODE_RE.test(t.code || "")) { t.code = newCode(); save(); }
+    return rota.webUrl + "?task=" + t.id + "&k=" + t.code;
+  }
+  // { at: last good sync, err: last error code, ids: tasks sent last time, gone: ids still to cancel in the Sheet }
+  function sm() {
+    if (siapMeta) return siapMeta;
+    var m = readJSON(SIAP_KEY, {}), ok = function (x) { return typeof x === "string" && TASK_ID_RE.test(x); };
+    m = m && typeof m === "object" ? m : {};
+    siapMeta = { at: num(m.at), err: typeof m.err === "string" ? m.err.slice(0, 20) : "",
+      ids: Array.isArray(m.ids) ? m.ids.filter(ok).slice(0, 1000) : [], gone: Array.isArray(m.gone) ? m.gone.filter(ok).slice(0, 500) : [] };
+    return siapMeta;
+  }
+  function saveSiapMeta() { writeJSON(SIAP_KEY, sm()); }
+  function anyTask(id) {
+    var t = find(id);
+    if (t) return t;
+    for (var i = 0; i < archive.length; i++) if (archive[i].id === id) return archive[i];
+    return null;
+  }
+  function siapTasks() {
+    var cutoff = Date.now() - 60 * DAY;
+    return tasks.concat(archive).filter(function (t) {
+      return t.who && t.linkAt && !t.dropped && CODE_RE.test(t.code || "") && TASK_ID_RE.test(t.id) && (!t.done || (t.doneAt || 0) > cutoff);
+    }).slice(0, 500);
+  }
+  function siapPayload() {
+    var list = siapTasks(), m = sm(), gone = m.gone.slice();
+    // sent before and now deleted (or let go): cancelled in the Sheet, so no reminder or alert goes out
+    m.ids.forEach(function (id) {
+      var t = anyTask(id);
+      if ((!t || t.dropped) && gone.indexOf(id) < 0) gone.push(id);
+    });
+    return { app: "jppp-tasks", v: 1, key: rota.taskKey, gone: gone.slice(0, 500),
+      tasks: list.map(function (t) {
+        var c = contactFor(t.who);
+        return { id: t.id, code: t.code, text: t.text, who: c ? c.name : t.who, email: c && c.email ? c.email : "", date: t.date,
+          src: t.src || "", grp: t.grp || "", notified: t.notifiedAt || 0, linked: t.linkAt || 0, done: !!t.done };
+      }) };
+  }
+  function siapSoon(ms) {
+    if (!siapOn() || !authUser) return;
+    clearTimeout(siapTimer);
+    siapTimer = setTimeout(function () { siapSync(); }, ms == null ? 4000 : ms);
+  }
+  // Resolves to "ok", "off" or an error code (key | nokey | old | net)
+  function siapSync() {
+    if (!siapOn() || !window.fetch) return Promise.resolve("off");
+    if (siapRun) return siapRun.then(function () { return siapSync(); });
+    clearTimeout(siapTimer);
+    var body = siapPayload(), m = sm();
+    siapRun = fetch(rota.webUrl, { method: "POST", body: JSON.stringify(body), headers: { "Content-Type": "text/plain;charset=utf-8" },
+      credentials: "omit", redirect: "follow", cache: "no-store" })
+      .then(function (r) { if (!r.ok) throw new Error("net"); return r.text(); })
+      .then(function (txt) {
+        var j = null;
+        try { j = JSON.parse(txt); } catch (e) { throw new Error("old"); }
+        if (!j || j.ok !== true || j.app !== "jppp-tasks") throw new Error(j && j.error === "key" ? "key" : j && j.error === "no-key" ? "nokey" : j && j.error === "busy" ? "net" : "old");
+        m.at = Date.now(); m.err = ""; m.ids = body.tasks.map(function (t) { return t.id; }); m.gone = [];
+        saveSiapMeta();
+        siapApply(j.tasks || {});
+        return "ok";
+      })
+      .catch(function (e) {
+        m.err = /^(key|nokey|old)$/.test(e && e.message) ? e.message : "net";
+        m.gone = body.gone;
+        saveSiapMeta();
+        return m.err;
+      })
+      .then(function (res) { siapRun = null; if (view === "lagi") renderSiapBox(); return res; });
+    return siapRun;
+  }
+  // What the PICs did (from the Sheet): done with a note, the automatic reminder, the alert to the KJ
+  function siapApply(rep) {
+    var changed = false, newly = 0;
+    Object.keys(rep).forEach(function (id) {
+      var r = rep[id], t = anyTask(id);
+      if (!t || !r || typeof r !== "object") return;
+      if (r.st === "done") {
+        var at = stampTs(r.at) || Date.now(), note = typeof r.note === "string" ? r.note.trim().slice(0, 1000) : "";
+        if (t.picDoneAt !== at || (t.picNote || "") !== note) {
+          var first = !t.picDoneAt;
+          t.picDoneAt = at;
+          if (note) t.picNote = note; else delete t.picNote;
+          changed = true;
+          if (!t.ackAt) { t.ackAt = at; t.ackVia = "link"; }   // the PIC answered through the link
+          if (first && !t.done) { setDone(t, true); t.doneAt = at; t.doneBy = "pic"; newly++; }
+        }
+      }
+      var rem = stampTs(r.rem), kj = stampTs(r.kj);
+      if (rem && t.autoRemAt !== rem) { t.autoRemAt = rem; changed = true; }
+      if (kj && t.kjAt !== kj) { t.kjAt = kj; changed = true; }
+    });
+    if (!changed) return;
+    save(); renderAll(); refreshOpenSheets();
+    if (newly) { toast(T("picDoneToast", newly)); announce(T("picDoneToast", newly)); }
+  }
+  function siapErrText(code) {
+    return code === "key" ? T("siapErrKey") : code === "nokey" ? T("siapErrNoKey") : code === "old" ? T("siapErrOld") : T("siapErrNet");
+  }
+  function siapSay(msg) { var el = $("siapMsg"); if (el) el.textContent = msg || ""; }
+  function siapTest(keepK) {
+    siapSay(T("siapChecking"));
+    return siapSync().then(function (res) {
+      renderSiapBox();
+      siapSay(res === "ok" ? T("siapOk") : siapErrText(res));
+      var el = keepK && document.querySelector('#siapBody [data-k="' + keepK + '"]');
+      if (el) el.focus();
+      return res;
+    });
+  }
+  // Setup link from the Sheet menu (Kunci planner): #siap={webUrl}|{key}
+  function applySiapHash() {
+    var m = /^#siap=([^|&]+)\|([^&]+)$/.exec(location.hash || "");
+    if (!m) return;
+    try { history.replaceState(null, "", location.pathname + location.search); } catch (e) { location.hash = ""; }
+    var u = "", k = "";
+    try { u = decodeURIComponent(m[1]).trim(); k = decodeURIComponent(m[2]).trim(); } catch (e) { u = ""; }
+    if (!WEBAPP_RE.test(u) || !TKEY_RE.test(k)) { toast(T("siapBadKey")); return; }
+    var changed = u !== rota.webUrl;
+    rota.webUrl = u; rota.taskKey = k;
+    saveRota(changed);
+    showView("lagi");
+    toast(T("siapFromLink"));
+    siapTest(null);
+  }
+  function renderSiapBox() {
+    var root = $("siapBody");
+    if (!root) return;
+    var a = document.activeElement, keepK = a && root.contains(a) ? a.getAttribute("data-k") : null;
+    var keepMsg = $("siapMsg") ? $("siapMsg").textContent : "";
+    root.textContent = "";
+    var on = siapOn(), m = sm();
+    var err = on && m.err ? siapErrText(m.err) : "";
+    $("siapSub").textContent = on ? T("siapOnSub", m.at ? T("siapLast", whenText(m.at)) : T("siapNever")) : T("siapOffSub");
+    $("siapDot").className = "dot dot-" + (on ? (err ? "amber" : "green") : "grey");
+    if (err) root.appendChild(h("p", { class: "r-warn", text: err }));
+    root.appendChild(h("p", { class: "hint", text: T("siapIntro") }));
+    var urlIn = h("input", { class: "input", type: "url", id: "siapUrl", value: rota.webUrl, "data-k": "siap-url", inputmode: "url", autocomplete: "off", spellcheck: "false",
+      placeholder: "https://script.google.com/macros/s/…/exec" });
+    var keyIn = h("input", { class: "input", type: "text", id: "siapKey", value: rota.taskKey, "data-k": "siap-key", autocomplete: "off", spellcheck: "false",
+      autocapitalize: "off", "aria-describedby": "siapKeyHint" });
+    var btns = [h("button", { class: "btn btn-primary btn-sm", type: "submit", "data-k": "siap-save", text: T("siapSave") })];
+    if (on) btns.push(h("button", { class: "btn btn-quiet btn-sm danger-text", type: "button", "data-k": "siap-off", text: T("siapOffBtn"), onclick: function () {
+      rota.taskKey = ""; saveRota(false); renderSiapBox(); siapSay(T("siapOffDone")); var b = document.querySelector('[data-k="siap-save"]'); if (b) b.focus();
+    } }));
+    var form = h("form", { class: "siap-form", novalidate: true }, [
+      h("label", { class: "r-field", for: "siapUrl" }, [h("span", { text: T("siapUrl") })]), urlIn,
+      h("label", { class: "r-field", for: "siapKey" }, [h("span", { text: T("siapKey") })]), keyIn,
+      h("small", { class: "r-hint", id: "siapKeyHint", text: T("siapKeyHint") }),
+      h("div", { class: "btn-row" }, btns)
+    ]);
+    form.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var u = urlIn.value.trim(), k = keyIn.value.trim();
+      if (!WEBAPP_RE.test(u)) { siapSay(T("rBadUrl")); urlIn.focus(); return; }
+      if (!TKEY_RE.test(k)) { siapSay(T("siapBadKey")); keyIn.focus(); return; }
+      var changed = u !== rota.webUrl;
+      rota.webUrl = u; rota.taskKey = k;
+      saveRota(changed);
+      siapTest("siap-save");
+    });
+    if (on) {
+      root.appendChild(h("div", { class: "btn-row" }, [h("button", { class: "btn btn-sm", type: "button", "data-k": "siap-now", text: T("siapNow"), onclick: function () { siapTest("siap-now"); } })]));
+      root.appendChild(h("details", { class: "peek siap-set", open: !!err }, [h("summary", { "data-k": "siap-edit", text: T("siapEdit") }), form]));
+    } else root.appendChild(form);
+    root.appendChild(h("p", { class: "hint siap-msg", id: "siapMsg", role: "status", "aria-live": "polite", text: keepMsg }));
+    $("footSiap").hidden = !on;
+    $("footLocal").hidden = on;
+    if (keepK) { var el = root.querySelector('[data-k="' + cssEscape(keepK) + '"]'); if (el && el.offsetParent !== null) el.focus(); }
+  }
+  // Feedback list for the minutes ("senarai maklum balas"): grouped by meeting, oldest first
+  function dmyOf(iso) { var p = iso.split("-"); return Number(p[2]) + "/" + Number(p[1]) + "/" + p[0]; }
+  function feedbackText(list) {
+    var order = [], by = Object.create(null);
+    list.slice().sort(function (a, b) { return (a.picDoneAt || a.doneAt || 0) - (b.picDoneAt || b.doneAt || 0); }).forEach(function (t) {
+      var k = t.src || "";
+      if (!by[k]) { by[k] = []; order.push(k); }
+      by[k].push(t);
+    });
+    var out = [T("fbTitle", dmyOf(todayISO()))];
+    order.forEach(function (k) {
+      out.push("");
+      if (k || order.length > 1) out.push(k || T("fbOther"));
+      by[k].forEach(function (t, i) {
+        out.push((i + 1) + ". " + t.text);
+        out.push("   " + T("fbPic") + ": " + t.who + " · " + T("fbDone") + ": " + dmyOf(todayISO(t.picDoneAt || t.doneAt || Date.now())));
+        out.push("   " + T("fbNote") + ": " + (t.picNote ? t.picNote.replace(/\s*\n+\s*/g, "; ") : T("fbNoNote")));
+      });
+    });
+    return out.join("\n");
+  }
+  function copyText(text) {
+    function ok() { toast(T("copied")); announce(T("copied")); }
+    function fallback() {
+      var host = document.querySelector("dialog[open]") || document.body, ta = h("textarea", { class: "sr-only", readonly: true, "aria-hidden": "true" });
+      ta.value = text; host.appendChild(ta); ta.select();
+      var done = false;
+      try { done = document.execCommand("copy"); } catch (e) { done = false; }
+      host.removeChild(ta);
+      if (done) ok(); else toast(T("copyFail"));
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(ok, fallback); else fallback();
+  }
+
   function renderMore() {
     $("moreContactCount").textContent = T("cCount", contacts.length);
+    renderSiapBox();
     document.querySelectorAll("[data-theme-set]").forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-theme-set") === savedThemeValue())); });
     document.querySelectorAll(".lang [data-lang]").forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-lang") === lang)); });
   }
@@ -3194,7 +3504,12 @@
   function authOn() { return AUTH_USERS.length > 0; }
   function hexBytes(hx) { var a = new Uint8Array(hx.length / 2); for (var i = 0; i < a.length; i++) a[i] = parseInt(hx.substr(i * 2, 2), 16); return a; }
   function bytesHex(buf) { return Array.prototype.map.call(new Uint8Array(buf), function (b) { return ("0" + b.toString(16)).slice(-2); }).join(""); }
-  function userRec(name) { var k = String(name || "").trim().toLowerCase(); return AUTH_USERS.filter(function (x) { return x.u === k; })[0] || null; }
+  // The username, or a full name / email that contains it as a word ("Ahmad Hafizi", "hafizi@...")
+  function userRec(name) {
+    var k = String(name || "").trim().toLowerCase(), words = k.split(/[\s.@_-]+/);
+    return AUTH_USERS.filter(function (x) { return x.u === k; })[0] ||
+      AUTH_USERS.filter(function (x) { return words.indexOf(x.u) >= 0; })[0] || null;
+  }
   function checkPassword(rec, pass) {
     return crypto.subtle.importKey("raw", new TextEncoder().encode(pass), "PBKDF2", false, ["deriveBits"]).then(function (key) {
       return crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: hexBytes(rec.s), iterations: AUTH_ITER }, key, 256);
@@ -3220,6 +3535,8 @@
     $("authGate").hidden = true;
     $("authGroup").hidden = false;
     $("authWho").textContent = a.u;
+    applySiapHash();
+    siapSoon(800);
   }
   $("authShow").addEventListener("click", function () {
     var show = $("authP").type === "password";
@@ -3263,6 +3580,9 @@
   if (authOn()) { var ses = authSession(); if (ses) unlockApp(ses); else lockApp(""); }
   checkAuto(0);
   document.addEventListener("visibilitychange", function () { if (!document.hidden) checkAuto(5 * 60000); });
+  // Siap links: read what the PICs did when the planner comes back to the front, and every 10 minutes while open
+  document.addEventListener("visibilitychange", function () { if (!document.hidden && Date.now() - sm().at > 2 * 60000) siapSoon(300); });
+  setInterval(function () { if (!document.hidden) siapSoon(0); }, 10 * 60000);
 
   // ?demo=1 loads the example (only when there are no tasks, so real data is never replaced).
   // ?pakej=lmo (the old Last Man Out task pack) is no longer used and is ignored.

@@ -63,7 +63,7 @@ function createGas(opts) {
   opts = opts || {};
   const rec = {
     emails: [], events: [], deleted: [], triggers: [], alerts: [], prompts: [], menus: [], logs: [],
-    writes: [], propWrites: [], beats: [], toasts: [], propDeletes: [], locks: 0, lockCalls: 0, reads: 0, html: [], inserted: [], frozen: []
+    writes: [], propWrites: [], beats: [], toasts: [], propDeletes: [], locks: 0, lockCalls: 0, reads: 0, html: [], inserted: [], frozen: [], blocks: [], formulas: [], dialogs: []
   };
   const state = { quota: opts.quota == null ? 1500 : opts.quota, now: new Date(opts.now || "2026-12-05T07:05:00+08:00"), nextEvent: 1, nextTrigger: 1, nextUuid: 1 };
 
@@ -84,8 +84,27 @@ function createGas(opts) {
         }
       }),
       setFrozenRows: (n) => { rec.frozen.push({ sheet: name, rows: n }); },
-      getRange: (row, col) => {
+      getRange: (row, col, nr, nc) => {
         if (!(row >= 1 && col >= 1)) throw new Error("getRange: bad cell " + row + "," + col);
+        if (nr != null) {
+          // A block: setValues writes text; a leading apostrophe (quote prefix) is not part of the value, like Sheets.
+          const block = {
+            setNumberFormat: (f) => { block._fmt = f; return block; },
+            setValues: (vals) => {
+              if (vals.length !== nr || vals.some((r) => r.length !== nc)) throw new Error("setValues: size does not match the range");
+              vals.forEach((r, i) => r.forEach((v, j) => {
+                const y = row - 1 + i, x = col - 1 + j, raw = v == null ? "" : String(v);
+                if (/^[=+\-@]/.test(raw)) rec.formulas.push(raw);
+                while (data.length <= y) data.push([]);
+                while (data[y].length <= x) data[y].push("");
+                data[y][x] = raw.charAt(0) === "'" ? raw.slice(1) : raw;
+              }));
+              rec.blocks.push({ sheet: name, row, col, nr, nc, format: block._fmt || "" });
+              return block;
+            }
+          };
+          return block;
+        }
         const range = {
           setNumberFormat: (f) => { range._fmt = f; return range; },
           setValue: (v) => {
@@ -132,6 +151,7 @@ function createGas(opts) {
       rec.alerts.push(b === undefined ? { title: "", message: a } : { title: a, message: b, buttons: c });
       return opts.alertButton || Button.YES;
     },
+    showModalDialog: (out, title) => { rec.dialogs.push({ title, html: out.getContent() }); },
     prompt: (title, msg, buttons) => {
       rec.prompts.push({ title, message: msg, buttons });
       return { getSelectedButton: () => opts.promptButton || Button.OK, getResponseText: () => opts.promptText || "" };
@@ -279,6 +299,7 @@ function createGas(opts) {
       const api = {
         setTitle: (t) => { out.title = t; return api; },
         addMetaTag: (n, c) => { out.meta.push([n, c]); return api; },
+        setWidth: () => api, setHeight: () => api,
         getContent: () => out.html
       };
       return api;

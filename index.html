@@ -24,7 +24,7 @@
 
   <link rel="preload" href="fonts/bricolage-grotesque.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fonts/plus-jakarta-sans.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=21">
 </head>
 <body>
   <a class="skip" href="#main" data-i18n="skip">Skip to content</a>
@@ -129,6 +129,13 @@
         </ul>
       </div>
       <div class="menu-group">
+        <h2 id="mg5" data-i18n="mSiap">Siap links for PICs</h2>
+        <div class="card siap-card" aria-labelledby="mg5">
+          <p class="siap-status"><span class="dot dot-grey" id="siapDot" aria-hidden="true"></span><strong id="siapSub"></strong></p>
+          <div id="siapBody"></div>
+        </div>
+      </div>
+      <div class="menu-group">
         <h2 id="mg2" data-i18n="mBackup">Backup</h2>
         <ul class="menu-list" aria-labelledby="mg2">
           <li><button class="menu-item" type="button" id="exportBtn">
@@ -162,7 +169,8 @@
             <span class="mi-txt"><span data-i18n="mGuide">Guide</span><span class="mi-sub" data-i18n="mGuideSub">Last Man Out automation, in Bahasa Melayu</span></span></a></li>
         </ul>
       </div>
-      <p class="foot-note" data-i18n="foot">Everything stays on this device. Nothing is sent anywhere. Use Save a backup to keep a copy.</p>
+      <p class="foot-note" id="footLocal" data-i18n="foot">Everything stays on this device. Nothing is sent anywhere. Use Save a backup to keep a copy.</p>
+      <p class="foot-note" id="footSiap" data-i18n="footSiap" hidden></p>
     </section>
   </main>
 
@@ -300,7 +308,7 @@
   <!-- Filled only while printing the Last Man Out roster or checklist -->
   <div id="printArea"></div>
 
-  <script src="app.js"></script>
+  <script src="app.js?v=21"></script>
   <script>if("serviceWorker" in navigator&&location.protocol!=="file:"){addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){});});}</script>
 </body>
 </html>

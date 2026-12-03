@@ -20,13 +20,15 @@
  * pengesahan sebelum had (18:30), Ketua Jabatan dimaklumkan melalui emel (salinan kepada SU,
  * pentadbir dan pegawai). Rekod dalam tab "Pengesahan".
  * Jika jadual automatik hilang, skrip memasangnya semula sendiri; hanya "Henti automatik" menghentikannya.
+ * Modul 1 (tugasan mesyuarat): planner menghantar tugasan ke tab "Tugasan"; PIC menekan pautan Siap dan menulis
+ * catatan; peringatan emel sehari sebelum tarikh akhir; jika belum siap selepas tarikh akhir, Ketua Jabatan dimaklumkan.
  * Data staf kekal dalam Google Sheet pentadbir sahaja.
  *
  * Code notes (English): plain V8 Apps Script, no libraries. planActions_(), planConfirm_() and
  * confirmState_() are pure (no Apps Script services) so they can be unit-tested in Node; see
  * automation/test. Every public function can be called from the web app page through
  * google.script.run, so menu functions do nothing unless the Sheets UI is present, and only
- * confirmLmo() is meant for the page. Opening a personal link (doGet) never writes anything; ?status=1 (the
+ * confirmLmo() and confirmTask() are meant for the pages. Opening a personal link (doGet) never writes anything; ?status=1 (the
  * planner's health check) may only re-create missing triggers.
  * Self-repair: the daily run and the 10-minute check each re-create the other's trigger, the check does the
  * day's work if the 7am run was missed, and every run writes a heartbeat (LAST_DAILY, LAST_CHECK) that the
@@ -124,6 +126,7 @@ function onOpen() {
     .addItem("Pautan Selesai (web app)", "showWebAppUrl")
     .addItem("Emel Ketua Jabatan", "setKjEmail")
     .addItem("Emel Setiausaha (WhatsApp)", "setSuEmail")
+    .addItem("Kunci planner (Tugasan)", "taskKeyMenu")
     .addSeparator()
     .addItem("Henti automatik", "uninstall")
     .addToUi();
@@ -329,7 +332,8 @@ function testRun() {
   if (!when) { alert_("Uji tanpa hantar", "Tarikh tidak difahami: \"" + String(resp.getResponseText()).trim() + "\". Tulis seperti " + dmy_(today) + " atau " + dmy_(today) + " 18:35."); return null; }
   day = when.day; time = when.time;
   var r = runCore_({ dry: true, today: day, time: time });
-  alert_("Uji tanpa hantar: " + longDate_(day) + (time ? " " + time : ""), r.plan ? describePlan_(r.plan) : summary_(r));
+  alert_("Uji tanpa hantar: " + longDate_(day) + (time ? " " + time : ""), (r.plan ? describePlan_(r.plan) : summary_(r)) +
+    (r.tasks && r.tasks.plan ? "\n\n" + describeTasks_(r.tasks.plan) : ""));
   return r;
 }
 
@@ -528,6 +532,7 @@ function statusJson_() {
 function doGet(e) {
   var p = (e && e.parameter) || {}, st;
   if (p.status) return statusJson_();
+  if (p.task) return taskPageOut_(p.task, p.k);   // Modul 1: a PIC's Siap link
   var now = now_(), today = todayIso_(now), hhmm = hhmm_(now);
   try {
     var sheet = findSheet_();
@@ -594,6 +599,8 @@ function runCore_(opt) {
   if (!lock.tryLock(30000)) { Logger.log("Last Man Out: skrip lain sedang berjalan. Cuba lagi sebentar."); return { busy: true }; }
   try {
     var r = runLocked_(opt);
+    // Modul 1: meeting-task reminders and KJ alerts (tab Tugasan); never stops the Last Man Out work.
+    try { var tk = tasksDaily_(opt); if (tk) r.tasks = tk; } catch (e) { Logger.log("Tugasan: " + errText_(e)); }
     // Heartbeat for the daily work (the 10-minute check catches up when it is missing for today).
     if (opt.mark) { var n = now_(); PropertiesService.getScriptProperties().setProperty("LAST_DAILY", todayIso_(n) + " " + hhmm_(n)); }
     return r;
@@ -1724,5 +1731,511 @@ function summary_(r) {
   if (o.digestError) lines.push("Emel WhatsApp/ringkasan tidak dihantar: " + o.digestError);
   if (o.adminError) lines.push("Emel laporan kepada anda tidak dihantar: " + o.adminError);
   if (o.catchUp && o.catchUp.sent.length) lines.push("Amaran Selesai semalam dihantar kepada Ketua Jabatan: " + o.catchUp.sent.length + ".");
+  var tk = r.tasks && r.tasks.sent ? r.tasks : null;
+  if (tk && (tk.sent.length || tk.errors.length)) {
+    var nr = tk.sent.filter(function (x) { return x.type === "remind"; }).length;
+    lines.push("Tugasan mesyuarat: " + nr + " emel peringatan PIC, " + (tk.sent.length - nr) + " amaran Ketua Jabatan" +
+      (tk.errors.length ? "; " + tk.errors.length + " tidak dihantar (lihat log)" : "") + ".");
+  }
   return lines.length ? lines.join("\n") : "Tiada notis perlu dihantar hari ini.";
 }
+
+/* ============ Modul 1: Tugasan mesyuarat (pautan Siap untuk PIC) ============ */
+/*
+ * The planner (Modul 1) sends its meeting tasks here (doPost, protected by TASK_KEY) and puts a personal link
+ * {WEBAPP_URL}?task={ID}&k={code} in every message to a PIC. The PIC opens it, writes a short remark and presses
+ * Hantar; the SU gets the remark by email and the planner marks the task done the next time it syncs.
+ * Daily run: an email reminder to the PIC one day before the due date (or on the due date if that was missed);
+ * on the first working day after the due date, if the PIC has not reported it done, an email to the KJ
+ * (cc SU, admin and the PIC). Only tasks whose PIC received the link take part. Records: tab "Tugasan".
+ */
+var TASK_SHEET = "Tugasan";
+var TASK_COLS = [
+  ["id", "ID"], ["text", "Tugasan"], ["who", "PIC"], ["email", "Emel PIC"], ["date", "Tarikh akhir"], ["src", "Mesyuarat"],
+  ["notified", "Dimaklumkan"], ["linked", "Pautan dihantar"], ["status", "Status"], ["doneAt", "Siap pada"], ["note", "Catatan PIC"],
+  ["rem", "Peringatan"], ["kj", "Amaran KJ"], ["kjLate", "Susulan KJ"], ["grp", "Kumpulan"], ["code", "Kod"], ["upd", "Dikemas kini"]
+];
+var TASK_ST = { open: "Belum siap", done: "Siap", su: "Siap (SU)", gone: "Dibatalkan" };
+var TASK_ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
+var TASK_MAX = 500;            // tasks in one sync
+var TASK_NOTE_MIN = 3;
+var TASK_NOTE_MAX = 1000;
+var TASK_INVALID = "Pautan ini tidak sah atau tugasan telah dipadam. Sila hubungi Setiausaha Jabatan.";
+var PLANNER_URL = "https://hafizi-ui.github.io/planner/";
+
+/** Menu: the key the planner needs to send tasks here, with a one-tap setup link. Creates the key the first time. */
+function taskKeyMenu() {
+  var ui = ui_();
+  if (!ui) return null;
+  var store = PropertiesService.getScriptProperties(), key = store.getProperty("TASK_KEY") || "", fresh = false;
+  if (key) {
+    var b = ui.alert("Kunci planner (Tugasan)", "Kunci sudah ada. Tunjukkan kunci yang sama?\n\nYA = tunjuk kunci sekarang.\n" +
+      "TIDAK = buat kunci BAHARU (planner yang guna kunci lama berhenti menyegerak sehingga kunci baharu ditampal).", ui.ButtonSet.YES_NO_CANCEL);
+    if (b === ui.Button.CANCEL || b === ui.Button.CLOSE) return null;
+    if (b === ui.Button.NO) key = "";
+  }
+  if (!key) {
+    key = Utilities.getUuid().replace(/-/g, "") + Utilities.getUuid().replace(/-/g, "").slice(0, 8);
+    store.setProperty("TASK_KEY", key);
+    fresh = true;
+  }
+  taskSheet_(SpreadsheetApp.getActiveSpreadsheet());
+  var url = store.getProperty("WEBAPP_URL") || "";
+  if (!validWebUrl_(url)) { try { url = ScriptApp.getService().getUrl() || ""; } catch (e) { url = ""; } }
+  if (!validWebUrl_(url)) {
+    alert_("Kunci planner (Tugasan)", "Kunci disimpan, tetapi URL web app belum ada. Pilih Last Man Out > Pautan Selesai (web app) dahulu, kemudian buka menu ini semula.");
+    return key;
+  }
+  ui.showModalDialog(HtmlService.createHtmlOutput(taskKeyHtml_(url, key, fresh)).setWidth(460).setHeight(400), "Kunci planner (Tugasan)");
+  return key;
+}
+
+/** The dialog: setup link (opens the planner and fills in both values) and the two values to copy by hand. */
+function taskKeyHtml_(url, key, fresh) {
+  var setup = PLANNER_URL + "#siap=" + encodeURIComponent(url) + "|" + encodeURIComponent(key);
+  function field(id, label, v) {
+    return "<label for=\"" + id + "\">" + esc_(label) + "</label><input id=\"" + id + "\" readonly value=\"" + esc_(v) + "\" onclick=\"this.select()\">";
+  }
+  return "<div style=\"font:14px/1.5 Arial,sans-serif\"><style>label{display:block;font-weight:bold;margin:12px 0 4px}" +
+    "input{width:100%;box-sizing:border-box;padding:8px;font:13px monospace}a.b{display:inline-block;padding:10px 16px;background:#1f7a4d;" +
+    "color:#fff;border-radius:8px;text-decoration:none;font-weight:bold}</style>" +
+    (fresh ? "<p><strong>Kunci baharu dibuat.</strong></p>" : "") +
+    "<p>Buka pautan ini pada komputer atau telefon yang menggunakan planner (selepas log masuk). Planner akan menyimpan tetapan sendiri:</p>" +
+    "<p><a class=\"b\" href=\"" + esc_(setup) + "\" target=\"_blank\" rel=\"noopener\">Aktifkan pautan Siap dalam planner</a></p>" +
+    "<p style=\"color:#555\">Atau salin dua nilai ini ke planner: Lagi &gt; Pautan Siap PIC.</p>" +
+    field("u", "URL web app", url) + field("k", "Kunci", key) +
+    "<p style=\"color:#555\">Simpan kunci ini secara peribadi. Sesiapa yang ada kunci boleh menghantar tugasan ke Sheet ini.</p></div>";
+}
+
+/** The "Tugasan" tab, created on first use with a frozen header row. */
+function taskSheet_(ss) {
+  var sh = ss.getSheetByName(TASK_SHEET);
+  if (sh) return sh;
+  sh = ss.insertSheet(TASK_SHEET);
+  sh.getRange(1, 1, 1, TASK_COLS.length).setNumberFormat("@").setValues([TASK_COLS.map(function (c) { return c[1]; })]);
+  sh.setFrozenRows(1);
+  return sh;
+}
+
+/** Planner -> Sheet (POST, text/plain JSON). Never reveals anything without the key. */
+function doPost(e) {
+  var out;
+  try {
+    var body = JSON.parse(String((e && e.postData && e.postData.contents) || "{}"));
+    out = body && body.app === "jppp-tasks" ? taskSync_(body) : { ok: false, error: "bad-request" };
+  } catch (err) {
+    Logger.log("Tugasan doPost: " + errText_(err));
+    out = { ok: false, error: "bad-request" };
+  }
+  return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
+}
+
+function stampOf_(d) { return todayIso_(d) + " " + hhmm_(d); }
+
+function taskSync_(body) {
+  var store = PropertiesService.getScriptProperties(), key = store.getProperty("TASK_KEY") || "";
+  if (!key) return { ok: false, error: "no-key" };
+  if (String(body.key || "") !== key) return { ok: false, error: "key" };
+  var list = Array.isArray(body.tasks) ? body.tasks : [], gone = Array.isArray(body.gone) ? body.gone : [];
+  if (list.length > TASK_MAX || gone.length > TASK_MAX) return { ok: false, error: "too-many" };
+  var fmt = function (ms) { return stampOf_(new Date(ms)); };
+  var inc = [], seen = {};
+  list.forEach(function (t) {
+    var c = cleanTaskIn_(t, fmt);
+    if (c && !seen[c.id]) { seen[c.id] = true; inc.push(c); }
+  });
+  gone = gone.map(function (x) { return String(x); }).filter(function (id) { return TASK_ID_RE.test(id) && !seen[id]; });
+  var lock = LockService.getScriptLock();
+  try { lock.waitLock(20000); } catch (e) { return { ok: false, error: "busy" }; }
+  try {
+    var stamp = stampOf_(now_()), sh = taskSheet_(SpreadsheetApp.getActiveSpreadsheet());
+    var tb = parseTaskTable_(sh.getDataRange().getDisplayValues());
+    var m = mergeTasks_(tb.rows, inc, gone, stamp);
+    if (m.added || m.changed || tb.missing) writeTaskTable_(sh, tb, tb.rows);
+    return { ok: true, app: "jppp-tasks", v: 1, now: stamp, tasks: m.reply };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/** Opening a PIC's Siap link. Read-only. */
+function taskPageOut_(id, k) {
+  var st;
+  try {
+    var sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(TASK_SHEET);
+    var rows = sh ? parseTaskTable_(sh.getDataRange().getDisplayValues()).rows : [];
+    st = taskState_(findTask_(rows, id, k), todayIso_(now_()));
+  } catch (err) {
+    Logger.log("Tugasan doGet: " + errText_(err));
+    st = { state: "error", text: "Maaf, halaman ini tidak dapat dibuka sekarang. Sila cuba sebentar lagi atau hubungi Setiausaha Jabatan." };
+  }
+  return HtmlService.createHtmlOutput(taskPage_(st))
+    .setTitle("Tugasan: Lapor Siap")
+    .addMetaTag("viewport", "width=device-width, initial-scale=1");
+}
+
+/** Called by the page's Hantar button (google.script.run). The only function that records a PIC's Siap. */
+function confirmTask(id, k, note) {
+  note = cleanNote_(note);
+  if (note.length < TASK_NOTE_MIN) return { ok: false, state: "note", text: "Sila tulis catatan ringkas tentang tugasan ini dahulu." };
+  var lock = LockService.getScriptLock();
+  try { lock.waitLock(10000); } catch (e) { return { ok: false, text: "Sistem sibuk. Sila tekan Hantar sekali lagi." }; }
+  try {
+    var now = now_(), today = todayIso_(now), stamp = stampOf_(now);
+    var sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(TASK_SHEET);
+    var tb = sh ? parseTaskTable_(sh.getDataRange().getDisplayValues()) : null;
+    var o = tb ? findTask_(tb.rows, id, k) : null, st = taskState_(o, today);
+    if (st.state === "done") return { ok: true, already: true, text: st.text };
+    if (st.state !== "open") return { ok: false, state: st.state, text: st.text };
+    o.status = TASK_ST.done;
+    o.doneAt = stamp;
+    o.note = note;
+    o.upd = stamp;
+    writeTaskTable_(sh, tb, tb.rows);
+    var props = PropertiesService.getScriptProperties().getProperties(), c = taskContacts_(props), late = !!o.date && today > o.date;
+    try {
+      if (MailApp.getRemainingDailyQuota() < 1) throw new Error("kuota emel harian sudah habis");
+      var m = taskDoneMail_(o, late), to = c.su || c.admin;
+      if (to) {
+        var mail = { to: to, subject: m.subject, body: m.body, name: CFG.SENDER_NAME };
+        if (validEmail_(o.email)) mail.replyTo = o.email;   // the SU can reply to the PIC directly
+        MailApp.sendEmail(mail);
+      }
+    } catch (e1) { Logger.log("Tugasan: emel kepada SU tidak dihantar: " + errText_(e1)); }
+    if (o.kj && !o.kjLate) {
+      try {
+        if (MailApp.getRemainingDailyQuota() < 1) throw new Error("kuota emel harian sudah habis");
+        var f = taskKjLateMail_(o), kto = c.kj || c.su || c.admin;
+        var fm = { to: kto, subject: f.subject, body: f.body, name: CFG.SENDER_NAME };
+        var cc = ccList_(kto, [c.su, c.admin]);
+        if (cc.length) fm.cc = cc.join(",");
+        if (c.su) fm.replyTo = c.su;
+        MailApp.sendEmail(fm);
+        o.kjLate = stamp;
+        writeTaskTable_(sh, tb, tb.rows);
+      } catch (e2) { Logger.log("Tugasan: susulan KJ tidak dihantar: " + errText_(e2)); }
+    }
+    return { ok: true, text: "✓ Terima kasih, " + o.who + ". Tugasan direkod siap pada " + hhmm_(now) + (late ? " (selepas tarikh akhir)" : "") +
+      ". Catatan anda telah dihantar kepada Setiausaha Jabatan." };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/** Daily (inside runCore_'s lock): reminders one day before the due date, KJ alerts after it. */
+function tasksDaily_(opt) {
+  opt = opt || {};
+  var sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(TASK_SHEET);
+  if (!sh) return null;
+  var now = now_(), today = opt.today || todayIso_(now), stamp = stampOf_(now);
+  var props = PropertiesService.getScriptProperties().getProperties(), tb = parseTaskTable_(sh.getDataRange().getDisplayValues());
+  var plan = planTasks_(tb.rows, today, validWebUrl_(props.WEBAPP_URL) ? props.WEBAPP_URL : "");
+  var c = taskContacts_(props);
+  plan.su = c.su; plan.admin = c.admin; plan.kjTo = c.kj;
+  if (opt.dry) return { dry: true, plan: plan };
+  var res = { plan: plan, sent: [], errors: [] };
+  plan.remind.forEach(function (g) {
+    try {
+      if (MailApp.getRemainingDailyQuota() < CFG.MIN_QUOTA) throw new Error("kuota emel harian hampir habis");
+      var m = taskRemindMail_(g, today), mail = { to: g.email, subject: m.subject, body: m.body, name: CFG.SENDER_NAME };
+      if (c.su) mail.replyTo = c.su;
+      MailApp.sendEmail(mail);
+      g.tasks.forEach(function (o) { o.rem = stamp; o.upd = stamp; });
+      res.sent.push({ type: "remind", group: g });
+    } catch (e) { res.errors.push({ type: "remind", group: g, message: errText_(e) }); }
+  });
+  plan.kj.forEach(function (g) {
+    try {
+      if (MailApp.getRemainingDailyQuota() < 1) throw new Error("kuota emel harian sudah habis");
+      var to = c.kj || c.su || c.admin;
+      if (!to) throw new Error("tiada penerima (emel Ketua Jabatan, Setiausaha dan pentadbir kosong)");
+      var m = taskKjMail_(g, today, c.kj), mail = { to: to, subject: m.subject, body: m.body, name: CFG.SENDER_NAME };
+      var cc = ccList_(to, [c.su, c.admin].concat(CFG.CC_PIC_ON_KJ && validEmail_(g.email) ? [g.email] : []));
+      if (cc.length) mail.cc = cc.join(",");
+      if (c.su) mail.replyTo = c.su;
+      MailApp.sendEmail(mail);
+      g.tasks.forEach(function (o) { o.kj = stamp; o.upd = stamp; });
+      res.sent.push({ type: "kj", group: g });
+    } catch (e) { res.errors.push({ type: "kj", group: g, message: errText_(e) }); }
+  });
+  if (res.sent.length) writeTaskTable_(sh, tb, tb.rows);
+  res.errors.forEach(function (x) { Logger.log("Tugasan: " + x.type + " " + (x.group.who || x.group.email) + ": " + x.message); });
+  return res;
+}
+
+/** SU, KJ and admin addresses (same sources as Last Man Out: menu settings, then the Giliran tab). */
+function taskContacts_(props) {
+  var admin = adminEmail_(), items = [];
+  try {
+    var g = findSheet_();
+    if (g) items = parseRows_(g.getDataRange().getDisplayValues(), CFG).items || [];
+  } catch (e) { items = []; }
+  return { admin: admin, su: suContact_(items, props, admin).email, kj: kjEmail_(items, props).email };
+}
+
+/** Writes the whole tab back as plain text in one call (columns the script does not know are kept). */
+function writeTaskTable_(sh, tb, rows) {
+  var width = tb.width, out = [], byRow = {}, i;
+  function line(src) { var l = (src || []).slice(); while (l.length < width) l.push(""); return l; }
+  function fill(l, o) { TASK_COLS.forEach(function (c) { l[tb.cols[c[0]]] = o[c[0]] == null ? "" : String(o[c[0]]); }); return l; }
+  var head = line(tb.head);
+  TASK_COLS.forEach(function (c) { head[tb.cols[c[0]]] = c[1]; });
+  out.push(head);
+  rows.forEach(function (o) { if (o.row) byRow[o.row] = o; });
+  for (i = 1; i < tb.vals.length; i++) out.push(byRow[i + 1] ? fill(line(tb.vals[i]), byRow[i + 1]) : line(tb.vals[i]));
+  rows.forEach(function (o) {
+    if (o.row) return;
+    out.push(fill(line([]), o));
+    o.row = out.length;
+  });
+  sh.getRange(1, 1, out.length, width).setNumberFormat("@").setValues(out.map(function (l) { return l.map(safeCell_); }));
+  tb.vals = out;
+  tb.head = head;
+  tb.missing = false;
+}
+
+/* ---------------- Tugasan: pure functions ---------------- */
+
+/** A text cell that Sheets will never read as a formula. */
+function safeCell_(v) { v = v == null ? "" : String(v); return /^[=+\-@]/.test(v) ? "'" + v : v; }
+
+function oneLine_(v, max) {
+  return String(v == null ? "" : v).replace(/[\u0000-\u001f\u007f]+/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
+}
+
+function cleanNote_(v) {
+  return String(v == null ? "" : v).replace(/\r\n?/g, "\n").replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, "")
+    .replace(/\n{3,}/g, "\n\n").trim().slice(0, TASK_NOTE_MAX);
+}
+
+function msStamp_(v, fmt) { var n = Number(v); return isFinite(n) && n > 1e12 && n < 4e12 ? fmt(n) : ""; }
+
+/** One task from the planner, checked and trimmed; null if unusable. fmt: ms -> "yyyy-MM-dd HH:mm" (Malaysia). */
+function cleanTaskIn_(t, fmt) {
+  if (!t || typeof t !== "object") return null;
+  var id = String(t.id == null ? "" : t.id), code = String(t.code == null ? "" : t.code);
+  if (!TASK_ID_RE.test(id) || !validCode_(code)) return null;
+  var text = oneLine_(t.text, 500);
+  if (!text) return null;
+  var email = String(t.email == null ? "" : t.email).trim().slice(0, 120), date = String(t.date == null ? "" : t.date);
+  return {
+    id: id, code: code, text: text, who: oneLine_(t.who, 120), email: validEmail_(email) ? email : "",
+    date: /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : "", src: oneLine_(t.src, 200),
+    grp: /^[A-Za-z0-9_-]{1,64}$/.test(String(t.grp || "")) ? String(t.grp) : "",
+    notified: msStamp_(t.notified, fmt), linked: msStamp_(t.linked, fmt), done: t.done === true
+  };
+}
+
+/** The tab as objects. Columns are found by header (any order); missing ones get a place after the last column. */
+function parseTaskTable_(vals) {
+  vals = (vals || []).map(function (r) { return (r || []).map(function (c) { return c == null ? "" : String(c); }); });
+  var head = vals[0] || [];
+  if (!head.some(function (h) { return String(h).trim(); })) head = [];
+  var names = head.map(function (h) { return normHeader_(h); }), cols = {}, width = head.length, missing = false;
+  TASK_COLS.forEach(function (c) {
+    var i = names.indexOf(normHeader_(c[1]));
+    if (i < 0) { i = width++; missing = true; }
+    cols[c[0]] = i;
+  });
+  var rows = [];
+  for (var r = 1; r < vals.length; r++) {
+    var o = { row: r + 1 };
+    TASK_COLS.forEach(function (c) { o[c[0]] = String(vals[r][cols[c[0]]] == null ? "" : vals[r][cols[c[0]]]).trim(); });
+    if (o.id) rows.push(o);
+  }
+  return { vals: vals.length ? vals : [[]], head: head, cols: cols, width: width, rows: rows, missing: missing };
+}
+
+function findTask_(rows, id, k) {
+  id = String(id == null ? "" : id);
+  k = String(k == null ? "" : k);
+  if (!TASK_ID_RE.test(id) || !validCode_(k)) return null;
+  for (var i = 0; i < (rows || []).length; i++) if (rows[i].id === id) return rows[i].code === k ? rows[i] : null;
+  return null;
+}
+
+/** invalid | gone | done | open (a task the SU marked done can still get the PIC's remark). */
+function taskState_(o, today) {
+  if (!o) return { state: "invalid", text: TASK_INVALID };
+  if (o.status === TASK_ST.gone) return { state: "gone", o: o, text: "Tugasan ini telah dibatalkan oleh Setiausaha Jabatan. Tiada tindakan diperlukan." };
+  if (o.status === TASK_ST.done) {
+    return { state: "done", o: o, text: "✓ Tugasan ini sudah dilaporkan siap pada " + stampText_(o.doneAt) + ". Terima kasih." };
+  }
+  return { state: "open", o: o, late: !!o.date && !!today && today > o.date };
+}
+
+/** What the planner learns back about one task. */
+function taskReply_(o) {
+  var st = { "Siap": "done", "Siap (SU)": "su", "Dibatalkan": "gone" }[o.status] || "open", r = { st: st };
+  if (st === "done") { r.at = o.doneAt; r.note = o.note; }
+  if (o.rem) r.rem = o.rem;
+  if (o.kj) r.kj = o.kj;
+  return r;
+}
+
+/**
+ * Planner list -> rows (in place). The planner owns the task text, PIC, date and code; a PIC's Siap is final.
+ * Returns { added, changed, reply: { id: taskReply_ } } (reply only for the tasks sent, nothing else is revealed).
+ */
+function mergeTasks_(rows, incoming, gone, stamp) {
+  var byId = {}, out = { added: 0, changed: 0, reply: {} };
+  rows.forEach(function (o) { if (!byId[o.id]) byId[o.id] = o; });
+  (incoming || []).forEach(function (t) {
+    var o = byId[t.id], before = o ? JSON.stringify(o) : "";
+    if (!o) {
+      o = { row: 0, id: t.id, status: "", doneAt: "", note: "", rem: "", kj: "", kjLate: "", linked: "", notified: "", upd: "" };
+      rows.push(o);
+      byId[t.id] = o;
+      out.added++;
+    }
+    o.text = t.text; o.who = t.who; o.email = t.email; o.date = t.date; o.src = t.src; o.grp = t.grp; o.code = t.code;
+    if (t.notified) o.notified = t.notified;
+    if (t.linked && !o.linked) o.linked = t.linked;
+    if (o.status !== TASK_ST.done) {
+      if (t.done) { if (o.status !== TASK_ST.su) { o.status = TASK_ST.su; o.doneAt = stamp; } }
+      else if (o.status !== TASK_ST.open) { o.status = TASK_ST.open; o.doneAt = ""; }
+    }
+    if (before && JSON.stringify(o) !== before) out.changed++;
+    if (!before || JSON.stringify(o) !== before) o.upd = stamp;
+    out.reply[t.id] = taskReply_(o);
+  });
+  (gone || []).forEach(function (id) {
+    var o = byId[id];
+    // only open tasks: a finished task removed from the planner's list keeps its record
+    if (o && o.status === TASK_ST.open) { o.status = TASK_ST.gone; o.upd = stamp; out.changed++; }
+  });
+  return out;
+}
+
+/**
+ * What the daily run sends (pure). Only open tasks whose PIC got the link, with a due date.
+ * remind: the day before the due date (or on it, if that was missed), once, to PICs with an email.
+ * kj: a working day after the due date (or after the day the link was sent, if that was later), once.
+ * Groups: one email per PIC.
+ */
+function planTasks_(rows, today, url) {
+  var out = { today: today, remind: [], kj: [] }, rem = {}, kj = {};
+  var work = weekday_(today) !== 0 && weekday_(today) !== 6;
+  function add(map, list, k, o) {
+    if (!map[k]) { map[k] = { who: o.who, email: validEmail_(o.email) ? o.email : "", tasks: [] }; list.push(map[k]); }
+    map[k].tasks.push(o);
+  }
+  (rows || []).forEach(function (o) {
+    if (o.status !== TASK_ST.open || !o.linked || !validCode_(o.code) || !/^\d{4}-\d{2}-\d{2}$/.test(o.date)) return;
+    o.link = url ? url + "?task=" + encodeURIComponent(o.id) + "&k=" + encodeURIComponent(o.code) : "";
+    var told = o.linked.slice(0, 10), due = o.date > told ? o.date : told;
+    if (!o.rem && validEmail_(o.email) && today >= addDays_(o.date, -1) && today <= o.date && told < today) add(rem, out.remind, o.email.toLowerCase(), o);
+    if (!o.kj && work && today > due) add(kj, out.kj, (o.email || o.who).toLowerCase(), o);
+  });
+  return out;
+}
+
+function stampText_(s) {
+  var m = /^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2})/.exec(String(s || ""));
+  return m ? dmy_(m[1]) + ", " + m[2] : String(s || "");
+}
+
+function taskLines_(tasks, withLink) {
+  return tasks.map(function (o, i) {
+    return (i + 1) + ". " + o.text + "\n   Tarikh akhir: " + longDate_(o.date) + (o.src ? "\n   Mesyuarat: " + o.src : "") +
+      (withLink && o.link ? "\n   Selepas siap, tekan pautan ini dan tulis catatan ringkas:\n   " + o.link : "");
+  }).join("\n\n");
+}
+
+function taskRemindMail_(g, today) {
+  var first = g.tasks.map(function (o) { return o.date; }).sort()[0], when = first === today ? "hari ini" : "esok";
+  return {
+    subject: "Peringatan: " + (g.tasks.length > 1 ? g.tasks.length + " tugasan" : "tugasan") + " perlu siap " + when + " (" + dmy_(first) + ")",
+    body: "Salam " + g.who + ",\n\nPeringatan: tarikh akhir tugasan berikut ialah " + when + ", " + longDate_(first) + ".\n\n" +
+      taskLines_(g.tasks, true) +
+      "\n\nJika tugasan belum siap selepas tarikh akhir, Ketua Jabatan akan dimaklumkan secara automatik." +
+      "\n\nTerima kasih.\n" + LMO_MAIL_SIGNOFF
+  };
+}
+
+function taskKjMail_(g, today, kjAddr) {
+  var body = "Salam Tuan/Puan Ketua Jabatan,\n\nUntuk makluman, " + g.who + " belum melaporkan siap " +
+    (g.tasks.length > 1 ? g.tasks.length + " tugasan" : "tugasan") + " berikut selepas tarikh akhir:\n\n" +
+    g.tasks.map(function (o, i) {
+      return (i + 1) + ". " + o.text + "\n   Tarikh akhir: " + longDate_(o.date) + (o.src ? "\n   Mesyuarat: " + o.src : "") +
+        "\n   Dimaklumkan kepada PIC: " + stampText_(o.linked) + (o.rem ? "; peringatan: " + stampText_(o.rem) : "");
+    }).join("\n\n") +
+    "\n\n" + g.who + " telah menerima pautan untuk melaporkan tugasan siap. Jika PIC melaporkan siap selepas ini, emel susulan akan dihantar." +
+    " Rekod: tab " + TASK_SHEET + ".\n\nEmel automatik, JPPP Smart Planner.";
+  if (!kjAddr) {
+    body = "UNTUK SU: emel ini dihantar kepada anda, bukan kepada Ketua Jabatan, kerana emel Ketua Jabatan belum ada. " +
+      "Minta pentadbir skrip memilih menu Last Man Out > Emel Ketua Jabatan. Sementara itu, sila majukan emel ini kepada Ketua Jabatan." +
+      "\n\n----------\n\n" + body;
+  }
+  return { subject: "Tugasan mesyuarat belum siap: " + g.who + " (" + dmy_(today) + ")", body: body };
+}
+
+function taskDoneMail_(o, late) {
+  return {
+    subject: "Tugasan siap: " + o.who + " – " + (o.text.length > 60 ? o.text.slice(0, 57) + "..." : o.text),
+    body: "Salam,\n\n" + o.who + " telah melaporkan tugasan siap" + (late ? " (selepas tarikh akhir)" : "") + ".\n\n" +
+      "Tugasan: " + o.text + (o.src ? "\nMesyuarat: " + o.src : "") + (o.date ? "\nTarikh akhir: " + longDate_(o.date) : "") +
+      "\nDilaporkan siap: " + stampText_(o.doneAt) + "\n\nCatatan / maklum balas PIC:\n" + o.note +
+      "\n\nPlanner akan menandakan tugasan ini Selesai apabila dibuka. Semua catatan PIC: tab " + TASK_SHEET + " dalam Google Sheet." +
+      "\n\nEmel automatik, JPPP Smart Planner."
+  };
+}
+
+function taskKjLateMail_(o) {
+  return {
+    subject: "Susulan: " + o.who + " telah melaporkan tugasan siap",
+    body: "Salam Tuan/Puan,\n\nSusulan emel " + stampText_(o.kj) + ": " + o.who + " telah melaporkan tugasan berikut siap pada " + stampText_(o.doneAt) + ".\n\n" +
+      "Tugasan: " + o.text + (o.date ? "\nTarikh akhir: " + longDate_(o.date) : "") + "\n\nCatatan PIC:\n" + o.note + "\n\nTerima kasih."
+  };
+}
+
+/** Lines for "Uji tanpa hantar". */
+function describeTasks_(plan) {
+  if (!plan) return "";
+  var lines = [];
+  plan.remind.forEach(function (g) { lines.push("- Peringatan kepada " + g.who + " (" + g.email + "): " + g.tasks.length + " tugasan"); });
+  plan.kj.forEach(function (g) {
+    lines.push("- Amaran kepada " + (plan.kjTo ? "Ketua Jabatan (" + plan.kjTo + ")" : "Setiausaha Jabatan (tiada emel KJ)") + ": " + g.who +
+      " belum melaporkan siap " + g.tasks.length + " tugasan");
+  });
+  return "Tugasan mesyuarat (tab " + TASK_SHEET + "):\n" + (lines.length ? lines.join("\n") : "- Tiada peringatan atau amaran.");
+}
+
+/** The PIC's page (mobile-first, BM, accessible). Only the "open" state has a form. */
+function taskPage_(st) {
+  var o = st.o, body = "";
+  if (o) {
+    body = "<div class=\"who\"><p class=\"task\">" + esc_(o.text) + "</p><p>PIC: <strong>" + esc_(o.who) + "</strong>" +
+      (o.date ? "<br>Tarikh akhir: " + esc_(longDate_(o.date)) + (st.late ? " <span class=\"late\">(sudah lepas)</span>" : "") : "") +
+      (o.src ? "<br>Mesyuarat: " + esc_(o.src) : "") + "</p></div>";
+  }
+  if (st.state === "open") {
+    var js = "(function(){var f=document.getElementById('f'),b=document.getElementById('b'),s=document.getElementById('s'),n=document.getElementById('n');" +
+      "f.addEventListener('submit',function(ev){ev.preventDefault();var v=n.value.trim();" +
+      "if(v.length<" + TASK_NOTE_MIN + "){s.className='status err';s.textContent='Sila tulis catatan ringkas dahulu.';n.focus();return;}" +
+      "b.disabled=true;s.className='status';s.textContent='Sedang menghantar…';" +
+      "google.script.run.withSuccessHandler(function(res){if(res&&res.ok){f.hidden=true;s.className='status ok';s.textContent=res.text;s.focus();}" +
+      "else{s.className='status err';s.textContent=(res&&res.text)||'Tidak berjaya. Sila cuba lagi.';b.disabled=false;}})" +
+      ".withFailureHandler(function(){s.className='status err';s.textContent='Tidak dapat dihubungi. Semak internet dan tekan Hantar sekali lagi.';b.disabled=false;})" +
+      ".confirmTask(" + jsStr_(o.id) + "," + jsStr_(o.code) + ",v);});})();";
+    body += "<form id=\"f\" novalidate><label for=\"n\" class=\"lbl\">Catatan / maklum balas untuk Setiausaha Jabatan</label>" +
+      "<p id=\"h1\" class=\"hint\">Wajib. Contoh: apa yang telah dibuat, tarikh, dan di mana dokumen disimpan.</p>" +
+      "<textarea id=\"n\" rows=\"5\" maxlength=\"" + TASK_NOTE_MAX + "\" required aria-describedby=\"h1\"></textarea>" +
+      "<button type=\"submit\" id=\"b\">Hantar: Tugasan siap</button></form>" +
+      "<p id=\"s\" class=\"status\" role=\"status\" aria-live=\"polite\" tabindex=\"-1\"></p><script>" + js + "</script>";
+  } else {
+    var cls = st.state === "done" ? "status ok" : st.state === "invalid" || st.state === "error" ? "status err" : "status";
+    body += "<p id=\"s\" class=\"" + cls + "\" role=\"status\">" + esc_(st.text) + "</p>" +
+      (st.state === "done" && o.note ? "<p class=\"hint\">Catatan anda:</p><p class=\"who note\">" + esc_(o.note).replace(/\n/g, "<br>") + "</p>" : "");
+  }
+  return "<!DOCTYPE html><html lang=\"ms\"><head><meta charset=\"utf-8\"><base target=\"_top\">" +
+    "<title>Tugasan: Lapor Siap</title><style>" + CONF_CSS + TASK_CSS + "</style></head><body><main>" +
+    "<h1>Tugasan Mesyuarat – Lapor Siap</h1><p class=\"sub\">Jabatan Pengurusan Perniagaan &amp; Perakaunan, KPTM Kuantan</p>" +
+    body + "</main></body></html>";
+}
+
+var TASK_CSS = ".who p{margin:0}.who .task{font-weight:700;font-size:1.1rem;margin-bottom:6px}.late{color:#a1261b;font-weight:600}" +
+  ".lbl{display:block;font-weight:700;margin:18px 0 2px}.note{margin-top:4px}" +
+  "textarea{display:block;width:100%;min-height:8rem;padding:10px 12px;border:1px solid #8a9690;border-radius:12px;" +
+  "font:inherit;background:#fff;color:inherit;resize:vertical}" +
+  "@media (prefers-color-scheme:dark){textarea{background:#1a201d;border-color:#5b6661}.late{color:#ff9d92}}";
