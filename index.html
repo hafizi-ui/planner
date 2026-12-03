@@ -29,6 +29,18 @@
 <body>
   <a class="skip" href="#main" data-i18n="skip">Skip to content</a>
 
+  <!-- ================= Sign-in: only the allowed KPTM Google accounts ================= -->
+  <section class="auth-gate" id="authGate" aria-labelledby="authTitle" hidden>
+    <div class="auth-card">
+      <span class="logo logo-lg" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+      <h1 id="authTitle">JPPP Smart Planner</h1>
+      <p class="auth-lead" data-i18n="authLead">Sign in with your KPTM Google account.</p>
+      <div class="auth-btn" id="authBtn"></div>
+      <p class="err" id="authErr" role="alert" hidden></p>
+      <p class="auth-note" data-i18n="authNote">For authorised users of Jabatan JPPP only.</p>
+    </div>
+  </section>
+
   <nav class="nav" id="nav" data-i18n-aria="navLabel">
     <div class="nav-brand">
       <span class="logo" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
@@ -92,6 +104,14 @@
     <!-- ================= More ================= -->
     <section id="view-lagi" aria-labelledby="h-lagi" hidden>
       <header class="page-head"><div><p class="page-date" data-i18n="moreSub">Settings and tools</p><h1 id="h-lagi" data-i18n="moreTitle">More</h1></div></header>
+      <div class="menu-group" id="authGroup" hidden>
+        <h2 id="mg0" data-i18n="mAccount">Account</h2>
+        <ul class="menu-list" aria-labelledby="mg0">
+          <li><button class="menu-item" type="button" id="logoutBtn">
+            <span class="mi-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 16l-4-4 4-4M6 12h10"/></svg></span>
+            <span class="mi-txt"><span data-i18n="logout">Sign out</span><span class="mi-sub" id="authWho"></span></span></button></li>
+        </ul>
+      </div>
       <div class="menu-group">
         <h2 id="mg1" data-i18n="mPeople">People</h2>
         <ul class="menu-list" aria-labelledby="mg1">

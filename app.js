@@ -136,6 +136,11 @@
       delTask: "Delete task", delConfirmTitle: "Delete this task?",
       delConfirm: function (x) { return "“" + x + "” will be deleted. It can't be brought back (except from a backup)."; },
       taskDeleted: "Task deleted",
+      authLead: "Sign in with your KPTM Google account.", authNote: "For authorised users of Jabatan JPPP only.",
+      authDenied: function (e) { return "The account " + e + " has no access to this planner. Sign in with another account, or ask the admin."; },
+      authFail: "Sign-in did not work. Please try again.", authOffline: "Sign-in needs the internet. Connect and reload the page.",
+      authExpired: "Your sign-in has expired. Please sign in again.", authWelcome: function (n) { return "Signed in as " + n; },
+      mAccount: "Account", logout: "Sign out",
       clearDone: "Delete all", clearDoneAria: function (n) { return "Delete all " + n + " done tasks"; }, clearDoneTitle: "Delete all done tasks?",
       clearDoneText: function (n) { return n + (n === 1 ? " finished task is" : " finished tasks are") + " deleted from the list. Tasks not yet done are not touched. You can undo straight after."; },
       doneCleared: function (n) { return n + (n === 1 ? " done task deleted" : " done tasks deleted"); },
@@ -392,6 +397,11 @@
       delTask: "Padam tugasan", delConfirmTitle: "Padam tugasan ini?",
       delConfirm: function (x) { return "“" + x + "” akan dipadam. Ia tidak boleh dikembalikan selepas ini (kecuali dari sandaran)."; },
       taskDeleted: "Tugasan dipadam",
+      authLead: "Log masuk dengan akaun Google KPTM anda.", authNote: "Hanya untuk pengguna yang dibenarkan, Jabatan JPPP.",
+      authDenied: function (e) { return "Akaun " + e + " tiada akses kepada planner ini. Log masuk dengan akaun lain, atau hubungi pentadbir."; },
+      authFail: "Log masuk tidak berjaya. Sila cuba lagi.", authOffline: "Log masuk perlukan internet. Sambung internet dan muat semula halaman.",
+      authExpired: "Sesi log masuk telah tamat. Sila log masuk semula.", authWelcome: function (n) { return "Log masuk sebagai " + n; },
+      mAccount: "Akaun", logout: "Log keluar",
       clearDone: "Padam semua", clearDoneAria: function (n) { return "Padam semua " + n + " tugasan yang siap"; }, clearDoneTitle: "Padam semua tugasan yang siap?",
       clearDoneText: function (n) { return n + " tugasan yang siap akan dipadam dari senarai. Tugasan yang belum siap tidak terjejas. Anda boleh batalkan sejurus selepas itu."; },
       doneCleared: function (n) { return n + " tugasan siap dipadam"; },
@@ -3153,6 +3163,7 @@
     // Every minute: Last Man Out notices, and the "Selesai not confirmed" banner once the deadline passes
     renderLmoBanner();
     checkAuto(15 * 60000);
+    if (authOn() && authUser && !authSession()) lockApp(T("authExpired"));
     if (renderKjBanner()) { if ($("rotaDlg").open) renderRota(); if (view === "lmo") renderLmoTab(); }
     var now = todayISO();
     if (now === lastDay) return;
@@ -3166,6 +3177,94 @@
   /* ================================================================
      Start
      ================================================================ */
+  /* ================================================================
+     Sign-in: only the allowed KPTM Google accounts may use the planner.
+     Google checks the password; the planner checks the account is on the list. The list holds SHA-256 hashes of
+     the emails, so no address is in this public code. The data itself never leaves each user's own browser.
+     GOOGLE_CLIENT_ID empty = no sign-in (the planner opens as before).
+     ================================================================ */
+  var GOOGLE_CLIENT_ID = "";
+  var AUTH_ALLOW = [
+    "a91a98a9785f5d6c783e144067f1bbfd71f82e4051b56fc02b43a311e03559f3",
+    "f8aa9c0495df3639a350d841b5d22b97b231e8f323fa97e3852466bf772d0b55",
+    "63972b7988c5362cd3a422c05f2a77e5dac8e86d7d7bc293ee23a53e6684a840",
+    "b66a696b2d8b097fa77c8d101f424623f541ee72de37ebe7ce20932c42c1d54c"
+  ];
+  var AUTH_KEY = "eisenhower-planner:auth", AUTH_DAYS = 30, authUser = null, gisLoading = false;
+  function authOn() { return !!GOOGLE_CLIENT_ID; }
+  function b64urlJSON(x) {
+    x = String(x).replace(/-/g, "+").replace(/_/g, "/");
+    while (x.length % 4) x += "=";
+    return JSON.parse(decodeURIComponent(Array.prototype.map.call(atob(x), function (c) { return "%" + ("0" + c.charCodeAt(0).toString(16)).slice(-2); }).join("")));
+  }
+  function sha256hex(text) {
+    return crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)).then(function (buf) {
+      return Array.prototype.map.call(new Uint8Array(buf), function (b) { return ("0" + b.toString(16)).slice(-2); }).join("");
+    });
+  }
+  function authSession() {
+    var a = readJSON(AUTH_KEY, null);
+    return a && typeof a === "object" && AUTH_ALLOW.indexOf(a.h) >= 0 && a.exp > Date.now() ? a : null;
+  }
+  function setAuthErr(m) { $("authErr").textContent = m || ""; $("authErr").hidden = !m; }
+  function lockApp(msg) {
+    authUser = null;
+    document.body.classList.add("locked");
+    $("authGate").hidden = false;
+    $("authGroup").hidden = true;
+    setAuthErr(msg);
+    loadGis();
+  }
+  function unlockApp(a) {
+    authUser = a;
+    document.body.classList.remove("locked");
+    $("authGate").hidden = true;
+    $("authGroup").hidden = false;
+    $("authWho").textContent = a.e || "";
+  }
+  function loadGis() {
+    if (window.google && google.accounts && google.accounts.id) { renderGisButton(); return; }
+    if (gisLoading) return;
+    gisLoading = true;
+    var sc = document.createElement("script");
+    sc.src = "https://accounts.google.com/gsi/client";
+    sc.async = true;
+    sc.onload = function () { gisLoading = false; renderGisButton(); };
+    sc.onerror = function () { gisLoading = false; setAuthErr(T("authOffline")); };
+    document.head.appendChild(sc);
+  }
+  function renderGisButton() {
+    google.accounts.id.initialize({ client_id: GOOGLE_CLIENT_ID, callback: onCredential, auto_select: false, hd: "kptm.edu.my", context: "signin", ux_mode: "popup" });
+    var box = $("authBtn");
+    box.textContent = "";
+    google.accounts.id.renderButton(box, { theme: "outline", size: "large", shape: "pill", text: "signin_with", locale: lang === "en" ? "en" : "ms", width: 280 });
+  }
+  function onCredential(resp) {
+    var pl = null;
+    try { pl = b64urlJSON(String((resp && resp.credential) || "").split(".")[1] || ""); } catch (e) { pl = null; }
+    if (!pl || pl.aud !== GOOGLE_CLIENT_ID || !/^(https:\/\/)?accounts\.google\.com$/.test(pl.iss) || !pl.email_verified || !(pl.exp * 1000 > Date.now())) {
+      setAuthErr(T("authFail"));
+      return;
+    }
+    var email = String(pl.email || "").toLowerCase();
+    sha256hex(email).then(function (hx) {
+      if (AUTH_ALLOW.indexOf(hx) < 0) {
+        setAuthErr(T("authDenied", email));
+        try { google.accounts.id.disableAutoSelect(); } catch (e) {}
+        return;
+      }
+      var a = { h: hx, e: email, n: String(pl.name || "").slice(0, 80), exp: Date.now() + AUTH_DAYS * DAY };
+      writeJSON(AUTH_KEY, a);
+      unlockApp(a);
+      announce(T("authWelcome", a.n || email));
+    }).catch(function () { setAuthErr(T("authFail")); });
+  }
+  $("logoutBtn").addEventListener("click", function () {
+    try { localStorage.removeItem(AUTH_KEY); } catch (e) {}
+    try { if (window.google && google.accounts && google.accounts.id) google.accounts.id.disableAutoSelect(); } catch (e) {}
+    lockApp("");
+  });
+
   var savedLang = null;
   try { savedLang = localStorage.getItem(LANG_KEY); } catch (e) {}
   lang = savedLang && I18N[savedLang] ? savedLang : "ms";
@@ -3174,13 +3273,14 @@
   renderContactOptions();
   applyLang(lang);
   showView("mesyuarat");
+  if (authOn()) { var ses = authSession(); if (ses) unlockApp(ses); else lockApp(""); }
   checkAuto(0);
   document.addEventListener("visibilitychange", function () { if (!document.hidden) checkAuto(5 * 60000); });
 
   // ?demo=1 loads the example (only when there are no tasks, so real data is never replaced).
   // ?pakej=lmo (the old Last Man Out task pack) is no longer used and is ignored.
   if (/[?&](demo=1|pakej=lmo)\b/.test(location.search)) {
-    if (/[?&]demo=1\b/.test(location.search) && !tasks.length) loadSample(true);
+    if (/[?&]demo=1\b/.test(location.search) && !tasks.length && (!authOn() || authUser)) loadSample(true);
     try { history.replaceState(null, "", location.pathname + location.hash); } catch (e) {}
   }
 })();
