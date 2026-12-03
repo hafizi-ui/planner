@@ -3185,10 +3185,10 @@
      The session lasts 30 days on that device and works offline. The data itself never leaves each user's browser.
      ================================================================ */
   var AUTH_USERS = [
-    { u: "hafizi", s: "631b4ef53eca8393ef6b258ac11e0fec", h: "2b5d267835ea6fa7a55df6448bbcaa49e881a8f5bccc9a916492c9938464bd68" },
-    { u: "sharifah", s: "2eeb5e20ba934e566f95ae5209a28652", h: "0d207da225ac05fa4e114524a720f70f263fa0d965745f19607e9b2f9564e409" },
-    { u: "iffah", s: "34b2993078114b4bfbf603f232f74d3d", h: "f5157d61fe40502473e3836eebd5e33d943c564cf5259933b9c24fff108b037c" },
-    { u: "afiqah", s: "dd38a4f08624ee0ca1778e7f2ea7685b", h: "8de35ca05aafef2c94652522639a46bbdbee081dd5c88247e98e7370e80af381" }
+    { u: "hafizi", s: "29375b9b703a20c362c0f65a80043c00", h: "2e96e368eb177a7676f23718a30d564cab766fe91b6ad5f45cc89b2ac96d5a76" },
+    { u: "sharifah", s: "36b4480cc413ed2313c332db928e15e0", h: "8447a8642c9b88f93673c093ab86f1d7450af81ccc53f42c4ccf12b5cab50bba" },
+    { u: "iffah", s: "652d22c9d17491312a7480bfea16f82f", h: "322fa531d321a946e40e3c07028f0186ffd6551f527bc4358f1e0d245836aa4d" },
+    { u: "afiqah", s: "8150bb5c174e22b78e862749574ff25f", h: "ab96053802c4031f0e1059ea0e838e279318d1d90b8e11a67b7235c0f6ada803" }
   ];
   var AUTH_KEY = "eisenhower-planner:auth", AUTH_DAYS = 30, AUTH_ITER = 210000, authUser = null;
   function authOn() { return AUTH_USERS.length > 0; }
@@ -3229,7 +3229,8 @@
   });
   $("authForm").addEventListener("submit", function (e) {
     e.preventDefault();
-    var name = $("authU").value.trim(), pass = $("authP").value, rec = userRec(name);
+    // Case and surrounding spaces do not matter (phones add capitals and spaces)
+    var name = $("authU").value.trim(), pass = $("authP").value.trim().toLowerCase(), rec = userRec(name);
     if (!name || !pass) { setAuthErr(T("authEmpty")); (name ? $("authP") : $("authU")).focus(); return; }
     if (!window.crypto || !crypto.subtle) { setAuthErr(T("authFail")); return; }
     $("authGo").disabled = true;
