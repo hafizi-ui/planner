@@ -136,9 +136,9 @@
       delTask: "Delete task", delConfirmTitle: "Delete this task?",
       delConfirm: function (x) { return "“" + x + "” will be deleted. It can't be brought back (except from a backup)."; },
       taskDeleted: "Task deleted",
-      clearDone: function (n) { return "Remove all done (" + n + ")"; }, clearDoneTitle: "Remove all done tasks?",
-      clearDoneText: function (n) { return n + (n === 1 ? " finished task is" : " finished tasks are") + " removed from the list. Tasks not yet done are not touched. You can undo straight after."; },
-      doneCleared: function (n) { return n + (n === 1 ? " done task removed" : " done tasks removed"); },
+      clearDone: "Delete all", clearDoneAria: function (n) { return "Delete all " + n + " done tasks"; }, clearDoneTitle: "Delete all done tasks?",
+      clearDoneText: function (n) { return n + (n === 1 ? " finished task is" : " finished tasks are") + " deleted from the list. Tasks not yet done are not touched. You can undo straight after."; },
+      doneCleared: function (n) { return n + (n === 1 ? " done task deleted" : " done tasks deleted"); },
       editText: "Edit the task text", editSave: "Save text", textSaved: "Task text saved.",
       taskEyebrow: "Meeting task",
       sendSheetEyebrow: "One message per person", sendTitle: "Send to PICs",
@@ -392,9 +392,9 @@
       delTask: "Padam tugasan", delConfirmTitle: "Padam tugasan ini?",
       delConfirm: function (x) { return "“" + x + "” akan dipadam. Ia tidak boleh dikembalikan selepas ini (kecuali dari sandaran)."; },
       taskDeleted: "Tugasan dipadam",
-      clearDone: function (n) { return "Buang semua yang siap (" + n + ")"; }, clearDoneTitle: "Buang semua tugasan yang siap?",
-      clearDoneText: function (n) { return n + " tugasan yang siap akan dibuang dari senarai. Tugasan yang belum siap tidak terjejas. Anda boleh batalkan sejurus selepas itu."; },
-      doneCleared: function (n) { return n + " tugasan siap dibuang"; },
+      clearDone: "Padam semua", clearDoneAria: function (n) { return "Padam semua " + n + " tugasan yang siap"; }, clearDoneTitle: "Padam semua tugasan yang siap?",
+      clearDoneText: function (n) { return n + " tugasan yang siap akan dipadam dari senarai. Tugasan yang belum siap tidak terjejas. Anda boleh batalkan sejurus selepas itu."; },
+      doneCleared: function (n) { return n + " tugasan siap dipadam"; },
       editText: "Sunting teks tugasan", editSave: "Simpan teks", textSaved: "Teks tugasan disimpan.",
       taskEyebrow: "Tugasan mesyuarat",
       sendSheetEyebrow: "Satu mesej untuk setiap orang", sendTitle: "Hantar kepada PIC",
@@ -1138,12 +1138,13 @@
         var det = h("details", { class: "group", open: !!meta.doneOpen }, [
           h("summary", { class: "group-head", "data-k": "done-sum" }, [title, h("span", { class: "chev", html: ICONS.chev })]),
           h("p", { class: "group-help", text: T(g.help) }),
-          h("div", { class: "group-action" }, [svgBtn("btn-sm danger-text", ICONS.trash, T("clearDone", list.length), { "data-k": "clear-done",
-            onclick: function (e) { askClearDone(e.currentTarget); } })]),
           ul
         ]);
         det.addEventListener("toggle", function () { meta.doneOpen = det.open; saveMeta(); });
-        root.appendChild(det);
+        // "Delete all" sits beside the Done title (outside <summary>, so it never just opens/closes the group)
+        root.appendChild(h("div", { class: "group-wrap" }, [det,
+          svgBtn("btn-sm danger-text group-del", ICONS.trash, T("clearDone"), { "data-k": "clear-done", "aria-label": T("clearDoneAria", list.length),
+            onclick: function (e) { askClearDone(e.currentTarget); } })]));
         return;
       }
       var sec = h("section", { class: "group", "aria-labelledby": hid }, [h("div", { class: "group-head" }, [title]), h("p", { class: "group-help", text: T(g.help) })]);
