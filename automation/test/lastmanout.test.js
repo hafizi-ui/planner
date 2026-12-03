@@ -36,12 +36,12 @@ const paraNoLink = (had) => "Selepas tugas selesai setiap hari bertugas, maklumk
 const NO_LINK = paraNoLink("18:30");
 const link = (id, code) => WEBAPP + "?t=" + id + "&k=" + code;
 const expectSubject = (tempoh) => "Giliran Last Man Out (MQS): " + tempoh;
-const expectBody = (nama, tempoh, from, to, para = NO_LINK) => "Salam " + nama + ",\n\nTuan/puan dijadualkan sebagai Pegawai Last Man Out (MQS) Jabatan JPPP pada " +
+const expectBody = (nama, tempoh, from, to, para = NO_LINK) => "Salam " + nama + ",\n\nTuan/puan dijadualkan sebagai PIC Last Man Out (MQS) Jabatan JPPP pada " +
   tempoh + ".\n\nSetiap hari bertugas, sebelum meninggalkan pejabat (sekitar " + from + "–" + to + "):\n" + SENARAI + "\n\n" + para +
   "\n\nJemputan Google Calendar turut dihantar. Jika tidak dapat bertugas (cuti/kursus), sila maklumkan Setiausaha Jabatan segera supaya giliran boleh ditukar.\n\nTerima kasih.\n" + MAIL_SIGNOFF;
-const expectWa = (nama, bila, tempoh, from, para = NO_LINK) => "Salam " + nama + ",\n\nPeringatan: tuan/puan bertugas sebagai *Pegawai Last Man Out* " + bila +
+const expectWa = (nama, bila, tempoh, from, para = NO_LINK) => "Salam " + nama + ",\n\nPeringatan: tuan/puan bertugas sebagai *PIC Last Man Out* " + bila +
   " (" + tempoh + ").\n\nSebelum pulang (sekitar " + from + "), sila pastikan:\n" + SENARAI + "\n\n" + para + "\n\nTerima kasih.\n" + SIGNOFF;
-const calDetails = (para = NO_LINK) => "Tugas Pegawai Last Man Out sebelum meninggalkan pejabat:\n" + SENARAI + "\n\n" + para +
+const calDetails = (para = NO_LINK) => "Tugas PIC Last Man Out sebelum meninggalkan pejabat:\n" + SENARAI + "\n\n" + para +
   "\n\nJadual Bertugas Last Man Out, Jabatan JPPP, KPTM Kuantan (MQS).";
 const CAL_DETAILS = calDetails();
 
@@ -725,7 +725,7 @@ test("doGet: any parameters write nothing, send nothing, take no lock; names are
   assert.match(open, /<html lang="ms">/);
   assert.ok(open.includes("<h1>Last Man Out (MQS) – Pengesahan Selesai</h1>"));
   assert.ok(open.includes("Jabatan Pengurusan Perniagaan &amp; Perakaunan, KPTM Kuantan"));
-  assert.ok(open.includes("Pegawai: <strong>Pensyarah &lt;b&gt;Ujian&lt;/b&gt; &amp; &#39;Satu&#39;</strong>"));
+  assert.ok(open.includes("PIC: <strong>Pensyarah &lt;b&gt;Ujian&lt;/b&gt; &amp; &#39;Satu&#39;</strong>"));
   assert.ok(!open.includes("<b>Ujian</b>"));
   assert.ok(open.includes("Tarikh: Selasa, 8 Disember 2026"));
   const boxes = open.match(/<label class="item" for="c\d"><input type="checkbox" id="c\d">/g) || [];
@@ -822,7 +822,7 @@ test("deadlineCheck: 18:14 nothing, 18:15 one reminder, 18:30 one KJ alert (SU c
   const rem = gas.rec.emails[0];
   assert.equal(rem.to, "ujian1@example.com");
   assert.equal(rem.subject, "Peringatan: tekan Selesai Last Man Out sebelum 18:30");
-  assert.equal(rem.body, "Salam Pensyarah Ujian 1,\n\nTuan/puan bertugas sebagai Pegawai Last Man Out hari ini (Selasa, 8 Disember 2026). Pengesahan belum diterima." +
+  assert.equal(rem.body, "Salam Pensyarah Ujian 1,\n\nTuan/puan bertugas sebagai PIC Last Man Out hari ini (Selasa, 8 Disember 2026). Pengesahan belum diterima." +
     "\n\nSelepas selesai, tekan pautan ini dan tanda Selesai sebelum 18:30:\n" + link(ID1, CODE1) +
     "\n\nJika tiada pengesahan, Ketua Jabatan akan dimaklumkan secara automatik.\n\nTerima kasih.\n" + MAIL_SIGNOFF);
   gas.setNow(at("2026-12-08T18:30:00"));
@@ -833,16 +833,16 @@ test("deadlineCheck: 18:14 nothing, 18:15 one reminder, 18:30 one KJ alert (SU c
   const kj = gas.rec.emails[1];
   assert.deepEqual([kj.to, kj.cc], [KJ, SU]);
   assert.equal(kj.subject, "Last Man Out 8/12/2026: Pensyarah Ujian 1 belum mengesahkan tugas");
-  assert.equal(kj.body, "Salam Tuan/Puan Ketua Jabatan,\n\nUntuk makluman, Pegawai Last Man Out pada Selasa, 8 Disember 2026, Pensyarah Ujian 1 (Pensyarah / AA101), " +
-    "belum menekan Selesai bagi senarai semak Last Man Out (MQS) sehingga 18:30.\n\n" + SENARAI + "\n\nHubungi pegawai: https://wa.me/60120000001" +
-    "\n\nJika pegawai mengesahkan selepas ini, emel susulan akan dihantar. Rekod: tab Pengesahan.\n\nEmel automatik, JPPP Smart Planner.");
+  assert.equal(kj.body, "Salam Tuan/Puan Ketua Jabatan,\n\nUntuk makluman, PIC Last Man Out pada Selasa, 8 Disember 2026, Pensyarah Ujian 1 (Pensyarah / AA101), " +
+    "belum menekan Selesai bagi senarai semak Last Man Out (MQS) sehingga 18:30.\n\n" + SENARAI + "\n\nHubungi PIC: https://wa.me/60120000001" +
+    "\n\nJika PIC mengesahkan selepas ini, emel susulan akan dihantar. Rekod: tab Pengesahan.\n\nEmel automatik, JPPP Smart Planner.");
   assert.deepEqual(confRows(gas), [CONF_HEAD, ["2026-12-08", ID1, "Pensyarah Ujian 1", "", "Tidak disahkan", "", "18:15", "18:30", ""]]);
   assert.equal(gas.rec.locks, 0, "lock released");
-  // no phone: no "Hubungi pegawai" line
+  // no phone: no "Hubungi PIC" line
   const np = selesaiGas({ phone: "" }, { now: at("2026-12-08T18:35:00") });
   np.ctx.deadlineCheck();
-  assert.doesNotMatch(np.rec.emails[0].body, /Hubungi pegawai/);
-  assert.match(np.rec.emails[0].body, /sehingga 18:30\.\n\n1\. Semua lampu ditutup[\s\S]*masa keluar\n\nJika pegawai mengesahkan/);
+  assert.doesNotMatch(np.rec.emails[0].body, /Hubungi PIC/);
+  assert.match(np.rec.emails[0].body, /sehingga 18:30\.\n\n1\. Semua lampu ditutup[\s\S]*masa keluar\n\nJika PIC mengesahkan/);
 });
 
 test("deadlineCheck: REMIND_BEFORE 0 means no reminder; the PIC without email gets none but the KJ is still told", () => {
@@ -1238,8 +1238,8 @@ test("full automation: 7am email straight to the officer on the duty day, once; 
   gas.ctx.dailyRun();
   const mine = gas.rec.emails.filter((m) => m.to === "ujian1@example.com");
   assert.equal(mine.length, 1);
-  assert.equal(mine[0].subject, "Hari ini: Pegawai Last Man Out (MQS), Selasa, 8 Disember 2026");
-  assert.equal(mine[0].body, "Salam Pensyarah Ujian 1,\n\nPeringatan: tuan/puan bertugas sebagai Pegawai Last Man Out (MQS) hari ini, Selasa, 8 Disember 2026." +
+  assert.equal(mine[0].subject, "Hari ini: PIC Last Man Out (MQS), Selasa, 8 Disember 2026");
+  assert.equal(mine[0].body, "Salam Pensyarah Ujian 1,\n\nPeringatan: tuan/puan bertugas sebagai PIC Last Man Out (MQS) hari ini, Selasa, 8 Disember 2026." +
     "\n\nSebelum meninggalkan pejabat (sekitar 18:00–18:15), sila pastikan:\n" + SENARAI + "\n\n" + paraLink("18:30", link(ID8, CODE1)) +
     "\n\nTerima kasih.\n" + MAIL_SIGNOFF);
   assert.equal(mine[0].name, "JPPP Smart Planner");
@@ -1262,7 +1262,7 @@ test("full automation: 7am email straight to the officer on the duty day, once; 
   // Uji tanpa hantar lists it
   const dry = fullGas({ now: at("2026-12-08T06:00:00") });
   assert.match(dry.ctx.describePlan_(dry.ctx.runCore_({ dry: true, today: "2026-12-08" }).plan),
-    /- Emel hari bertugas kepada Pensyarah Ujian 1 \(ujian1@example\.com\): "Hari ini: Pegawai Last Man Out \(MQS\), Selasa, 8 Disember 2026"/);
+    /- Emel hari bertugas kepada Pensyarah Ujian 1 \(ujian1@example\.com\): "Hari ini: PIC Last Man Out \(MQS\), Selasa, 8 Disember 2026"/);
 });
 
 test("full automation: the KJ alert copies the SU, the installer and the officer", () => {

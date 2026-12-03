@@ -12,13 +12,13 @@
  * Tab "Giliran" = CSV giliran yang dieksport dari planner ("Eksport CSV untuk Google Sheet").
  * Setiap pagi (sekitar 7 pagi waktu Malaysia) skrip ini:
  *   - 2 hari sebelum giliran (termasuk Sabtu/Ahad): menghantar emel dan jemputan
- *     Google Calendar kepada pegawai bertugas;
- *   - setiap hari bertugas: menghantar emel terus kepada pegawai bertugas, dan emel kepada SU
+ *     Google Calendar kepada PIC bertugas;
+ *   - setiap hari bertugas: menghantar emel terus kepada PIC bertugas, dan emel kepada SU
  *     dengan pautan WhatsApp satu-sentuh (mesej siap ditulis; SU tekan Hantar sahaja dari telefonnya).
- * Butang Selesai (pilihan, apabila web app dipasang): pegawai menekan pautan peribadi dan
- * menanda Selesai selepas tugas. Peringatan kepada pegawai 15 minit sebelum had; jika tiada
+ * Butang Selesai (pilihan, apabila web app dipasang): PIC menekan pautan peribadi dan
+ * menanda Selesai selepas tugas. Peringatan kepada PIC 15 minit sebelum had; jika tiada
  * pengesahan sebelum had (18:30), Ketua Jabatan dimaklumkan melalui emel (salinan kepada SU,
- * pentadbir dan pegawai). Rekod dalam tab "Pengesahan".
+ * pentadbir dan PIC). Rekod dalam tab "Pengesahan".
  * Jika jadual automatik hilang, skrip memasangnya semula sendiri; hanya "Henti automatik" menghentikannya.
  * Modul 1 (tugasan mesyuarat): planner menghantar tugasan ke tab "Tugasan"; PIC menekan pautan Siap dan menulis
  * catatan; peringatan emel sehari sebelum tarikh akhir; jika belum siap selepas tarikh akhir, Ketua Jabatan dimaklumkan.
@@ -44,7 +44,7 @@ var CFG = {
   RUN_HOUR: 7,                   // skrip berjalan setiap hari antara 7 dan 8 pagi
   SENDER_NAME: "JPPP Smart Planner",  // nama pengirim emel (emel dihantar daripada akaun pentadbir)
   DAYS_BEFORE: 2,                // emel & jemputan kalendar: 2 hari sebelum giliran
-  WARN_DAYS: 7,                  // amaran awal kepada SU jika pegawai tiada emel: 7 hari sebelum giliran
+  WARN_DAYS: 7,                  // amaran awal kepada SU jika PIC tiada emel: 7 hari sebelum giliran
   POPUP_MINUTES: 30,             // peringatan pop-up dalam kalendar SU
   MIN_QUOTA: 5,                  // berhenti menghantar emel jika baki kuota harian kurang daripada ini
   TIME_FROM: "18:00",            // masa lalai jika lajur "Masa mula" kosong
@@ -53,13 +53,13 @@ var CFG = {
   // Butang Selesai dan amaran kepada Ketua Jabatan (perlu web app; lihat PANDUAN langkah 11)
   CONFIRM: true,                 // false = tiada peringatan / amaran Selesai
   DEADLINE: "18:30",             // had pengesahan lalai jika lajur "Had pengesahan" kosong
-  REMIND_BEFORE: 15,             // minit sebelum had: emel peringatan kepada pegawai (0 = tiada)
+  REMIND_BEFORE: 15,             // minit sebelum had: emel peringatan kepada PIC (0 = tiada)
   CONFIRM_FROM: "12:00",         // butang Selesai boleh ditekan mulai jam ini pada hari bertugas
   CHECK_FROM: "17:00",           // semakan setiap CHECK_MINUTES minit bermula jam ini (hari bekerja)
   CHECK_MINUTES: 10,
-  // Automatik penuh: pegawai, SU dan Ketua Jabatan dimaklumkan tanpa sesiapa perlu menekan apa-apa
-  DUTY_DAY_EMAIL: true,          // hari bertugas, larian pagi: emel terus kepada pegawai bertugas (selain WhatsApp oleh SU)
-  CC_PIC_ON_KJ: true,            // amaran kepada Ketua Jabatan: salinan juga kepada pegawai bertugas
+  // Automatik penuh: PIC, SU dan Ketua Jabatan dimaklumkan tanpa sesiapa perlu menekan apa-apa
+  DUTY_DAY_EMAIL: true,          // hari bertugas, larian pagi: emel terus kepada PIC bertugas (selain WhatsApp oleh SU)
+  CC_PIC_ON_KJ: true,            // amaran kepada Ketua Jabatan: salinan juga kepada PIC bertugas
   STALE_MINUTES: 30              // tiada semakan automatik selama ini = automatik dianggap terhenti (amaran)
 };
 /* ================================================================== */
@@ -158,7 +158,7 @@ function install() {
   var url = props.WEBAPP_URL;
   alert_("Automatik dipasang",
     "Skrip akan berjalan setiap hari antara " + CFG.RUN_HOUR + " dan " + (CFG.RUN_HOUR + 1) + " pagi (waktu Malaysia).\n\n" +
-    "2 hari sebelum setiap giliran: emel dan jemputan Google Calendar kepada pegawai.\n" +
+    "2 hari sebelum setiap giliran: emel dan jemputan Google Calendar kepada PIC.\n" +
     "Hari pertama giliran: emel kepada Setiausaha Jabatan dengan pautan WhatsApp.\n" +
     (CFG.CONFIRM && validWebUrl_(url)
       ? "Butang Selesai: disemak setiap " + CFG.CHECK_MINUTES + " minit mulai " + CFG.CHECK_FROM + " pada hari bekerja."
@@ -352,7 +352,7 @@ function sendTestToMe() {
   if (!r) { alert_("Emel ujian", "Tiada giliran akan datang dalam tab \"" + sheet.getName() + "\"."); return null; }
   if (MailApp.getRemainingDailyQuota() < 2) { alert_("Emel ujian", "Kuota emel harian akaun ini sudah habis. Cuba esok."); return null; }
   var sendDay = addDays_(r.start, -CFG.DAYS_BEFORE);
-  var linkNote = r.link ? "\n\nPautan Selesai dalam emel ini ialah pautan sebenar pegawai. Membukanya selamat, tetapi jangan tekan Selesai bagi pihak pegawai." : "";
+  var linkNote = r.link ? "\n\nPautan Selesai dalam emel ini ialah pautan sebenar PIC. Membukanya selamat, tetapi jangan tekan Selesai bagi pihak PIC." : "";
   MailApp.sendEmail({
     to: admin, name: CFG.SENDER_NAME,
     subject: "[UJIAN] " + mailSubject_(r),
@@ -372,7 +372,7 @@ function sendTestToMe() {
   alert_("Emel ujian dihantar",
     "Dua emel ujian dihantar ke " + admin + ".\n\nEmel WhatsApp sebenar pada hari bertugas akan dihantar kepada Setiausaha Jabatan: " +
     (su.email || "-") + " (" + suSourceText_(su) + ").\n\nSatu acara \"[UJIAN] " + calTitle_(r) + "\" juga dicipta dalam Google Calendar anda pada " +
-    longDate_(r.days[0]) + ". Tiada jemputan dihantar kepada pegawai. Padam acara [UJIAN] itu selepas menyemak.");
+    longDate_(r.days[0]) + ". Tiada jemputan dihantar kepada PIC. Padam acara [UJIAN] itu selepas menyemak.");
   return { item: r };
 }
 
@@ -992,17 +992,17 @@ function planActions_(rows, today, props, cfg, hhmm) {
       if (k.indexOf(pre) !== 0) return;
       var addr = k.slice(pre.length);
       if (addr && addr === holder) return;
-      var why = r.off ? "cuti umum / tiada tugas" : r.name ? "giliran ditukar kepada " + r.name : "nama pegawai dikosongkan";
+      var why = r.off ? "cuti umum / tiada tugas" : r.name ? "giliran ditukar kepada " + r.name : "nama PIC dikosongkan";
       if (today <= r.start) {
         plan.actions.push({ type: "delcal", row: r.row, id: r.id, item: r, addr: addr, eventId: props[k], key: k, why: why });
       } else {
         problem(r, "late|" + addr, r.id + " (" + r.period + "): " + why + " selepas tugas bermula. Jemputan kalendar untuk " + addr +
-          " tidak dipadam dan tiada emel automatik dihantar; sila maklumkan pegawai berkenaan sendiri.");
+          " tidak dipadam dan tiada emel automatik dihantar; sila maklumkan PIC berkenaan sendiri.");
       }
     });
     if (r.off) return;
     if (!r.name) {
-      if (inSend || active) problem(r, "noname", r.id + " (" + r.period + "): tiada nama pegawai dalam Sheet.");
+      if (inSend || active) problem(r, "noname", r.id + " (" + r.period + "): tiada nama PIC dalam Sheet.");
       return;
     }
     // 2. Email and calendar invitation, 2 days before (with an early warning to the SU when there is no email).
@@ -1433,7 +1433,7 @@ function confirmPara_(r) {
 function paraAfter_(r) { var p = confirmPara_(r); return p ? "\n\n" + p : ""; }
 
 function waText_(r) {
-  return "Salam " + r.name + ",\n\nPeringatan: tuan/puan bertugas sebagai *Pegawai Last Man Out* " + (r.single ? "hari ini" : "minggu ini") +
+  return "Salam " + r.name + ",\n\nPeringatan: tuan/puan bertugas sebagai *PIC Last Man Out* " + (r.single ? "hari ini" : "minggu ini") +
     " (" + r.period + ").\n\nSebelum pulang (sekitar " + r.timeFrom + "), sila pastikan:\n" + lmoChecklist_() + paraAfter_(r) +
     "\n\nTerima kasih.\n" + LMO_SIGNOFF;
 }
@@ -1441,7 +1441,7 @@ function waText_(r) {
 function mailSubject_(r) { return "Giliran Last Man Out (MQS): " + r.period; }
 
 function mailBody_(r) {
-  return "Salam " + r.name + ",\n\nTuan/puan dijadualkan sebagai Pegawai Last Man Out (MQS) Jabatan JPPP pada " + r.period +
+  return "Salam " + r.name + ",\n\nTuan/puan dijadualkan sebagai PIC Last Man Out (MQS) Jabatan JPPP pada " + r.period +
     ".\n\nSetiap hari bertugas, sebelum meninggalkan pejabat (sekitar " + r.timeFrom + "–" + r.timeTo + "):\n" + lmoChecklist_() + paraAfter_(r) +
     "\n\nJemputan Google Calendar turut dihantar. Jika tidak dapat bertugas (cuti/kursus), sila maklumkan Setiausaha Jabatan segera supaya giliran boleh ditukar." +
     "\n\nTerima kasih.\n" + LMO_MAIL_SIGNOFF;
@@ -1450,15 +1450,15 @@ function mailBody_(r) {
 function calTitle_(r) { return "Last Man Out (MQS): " + r.name; }
 
 function calDetails_(r) {
-  return "Tugas Pegawai Last Man Out sebelum meninggalkan pejabat:\n" + lmoChecklist_() + (r ? paraAfter_(r) : "") +
+  return "Tugas PIC Last Man Out sebelum meninggalkan pejabat:\n" + lmoChecklist_() + (r ? paraAfter_(r) : "") +
     "\n\nJadual Bertugas Last Man Out, Jabatan JPPP, KPTM Kuantan (MQS).";
 }
 
 /** Email to the officer on the morning of each duty day (sent by the script, no SU action needed). */
 function dutyDayMail_(r, day) {
   return {
-    subject: "Hari ini: Pegawai Last Man Out (MQS), " + longDate_(day),
-    body: "Salam " + r.name + ",\n\nPeringatan: tuan/puan bertugas sebagai Pegawai Last Man Out (MQS) hari ini, " + longDate_(day) +
+    subject: "Hari ini: PIC Last Man Out (MQS), " + longDate_(day),
+    body: "Salam " + r.name + ",\n\nPeringatan: tuan/puan bertugas sebagai PIC Last Man Out (MQS) hari ini, " + longDate_(day) +
       ".\n\nSebelum meninggalkan pejabat (sekitar " + r.timeFrom + "–" + r.timeTo + "), sila pastikan:\n" + lmoChecklist_() + paraAfter_(r) +
       "\n\nTerima kasih.\n" + LMO_MAIL_SIGNOFF
   };
@@ -1468,7 +1468,7 @@ function dutyDayMail_(r, day) {
 function picReminderMail_(r, day) {
   return {
     subject: "Peringatan: tekan Selesai Last Man Out sebelum " + r.deadline,
-    body: "Salam " + r.name + ",\n\nTuan/puan bertugas sebagai Pegawai Last Man Out hari ini (" + longDate_(day) + "). Pengesahan belum diterima." +
+    body: "Salam " + r.name + ",\n\nTuan/puan bertugas sebagai PIC Last Man Out hari ini (" + longDate_(day) + "). Pengesahan belum diterima." +
       "\n\nSelepas selesai, tekan pautan ini dan tanda Selesai sebelum " + r.deadline + ":\n" + r.link +
       "\n\nJika tiada pengesahan, Ketua Jabatan akan dimaklumkan secara automatik.\n\nTerima kasih.\n" + LMO_MAIL_SIGNOFF
   };
@@ -1479,10 +1479,10 @@ function roleProg_(r) { return [r.role, r.prog].filter(function (x) { return x; 
 /** Email to the KJ (SU in cc) when the PIC has not confirmed by the deadline (section 6). */
 function kjAlertMail_(r, day, catchUp, kjAddr) {
   var rp = roleProg_(r);
-  var body = "Salam Tuan/Puan Ketua Jabatan,\n\nUntuk makluman, Pegawai Last Man Out pada " + longDate_(day) + ", " + r.name +
+  var body = "Salam Tuan/Puan Ketua Jabatan,\n\nUntuk makluman, PIC Last Man Out pada " + longDate_(day) + ", " + r.name +
     (rp ? " (" + rp + ")" : "") + ", belum menekan Selesai bagi senarai semak Last Man Out (MQS) sehingga " + r.deadline + ".\n\n" +
-    lmoChecklist_() + (r.phone ? "\n\nHubungi pegawai: https://wa.me/" + r.phone : "") +
-    "\n\nJika pegawai mengesahkan selepas ini, emel susulan akan dihantar. Rekod: tab " + CONF_SHEET + ".\n\nEmel automatik, JPPP Smart Planner.";
+    lmoChecklist_() + (r.phone ? "\n\nHubungi PIC: https://wa.me/" + r.phone : "") +
+    "\n\nJika PIC mengesahkan selepas ini, emel susulan akan dihantar. Rekod: tab " + CONF_SHEET + ".\n\nEmel automatik, JPPP Smart Planner.";
   if (!kjAddr) {
     body = "UNTUK SU: emel ini dihantar kepada anda, bukan kepada Ketua Jabatan, kerana emel Ketua Jabatan belum ada. Isi emel Ketua Jabatan dalam planner " +
       "(Kenalan pasukan, Jawatan: Ketua Jabatan) dan eksport semula CSV giliran, atau minta pentadbir skrip memilih menu Last Man Out > Emel Ketua Jabatan. " +
@@ -1518,7 +1518,7 @@ function confirmPage_(st, cfg) {
       "else{s.className='status err';s.textContent=(res&&res.text)||'Tidak berjaya. Sila cuba lagi.';u();}})" +
       ".withFailureHandler(function(){s.className='status err';s.textContent='Tidak dapat dihubungi. Semak internet dan tekan Selesai sekali lagi.';u();})" +
       ".confirmLmo(" + jsStr_(r.id) + "," + jsStr_(r.code) + ",t);});})();";
-    body = "<p class=\"who\">Pegawai: <strong>" + esc_(r.name) + "</strong><br>Tarikh: " + esc_(longDate_(st.date)) + "</p>" +
+    body = "<p class=\"who\">PIC: <strong>" + esc_(r.name) + "</strong><br>Tarikh: " + esc_(longDate_(st.date)) + "</p>" +
       "<form id=\"f\" novalidate><fieldset><legend>Senarai semak sebelum pulang</legend>" + boxes + "</fieldset>" +
       "<p id=\"h1\" class=\"hint\">Tanda kelima-lima perkara untuk mengaktifkan butang.</p>" +
       "<button type=\"submit\" id=\"b\" disabled aria-describedby=\"h1 h2\">Selesai / Done</button>" +

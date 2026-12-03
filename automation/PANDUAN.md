@@ -5,9 +5,9 @@ Masa diperlukan: lebih kurang 20 minit, sekali sahaja. Anda tidak perlu tahu men
 
 Skrip ini boleh dipasang oleh **mana-mana staf**, dalam akaun Google KPTM staf itu. Selepas dipasang:
 
-- emel dan jemputan Google Calendar dihantar setiap pagi daripada akaun pentadbir, atas nama **JPPP Smart Planner**; jika pegawai membalas, balasan sampai kepada **SU**;
+- emel dan jemputan Google Calendar dihantar setiap pagi daripada akaun pentadbir, atas nama **JPPP Smart Planner**; jika PIC membalas, balasan sampai kepada **SU**;
 - **SU** menerima emel WhatsApp pada hari bertugas. Emel SU diambil daripada baris **Setiausaha** dalam Sheet (lajur Jawatan), atau ditetapkan melalui menu **Emel Setiausaha (WhatsApp)**;
-- **pentadbir** menerima laporan masalah (contohnya pegawai tiada emel, kuota, ralat) dan emel ujian.
+- **pentadbir** menerima laporan masalah (contohnya PIC tiada emel, kuota, ralat) dan emel ujian.
 
 Dalam panduan ini, **"anda" bermaksud pentadbir**, kecuali disebut SU. Jika SU sendiri yang memasang skrip, semua emel kepada SU dan pentadbir digabungkan dalam satu emel ringkasan.
 
@@ -19,15 +19,15 @@ Dalam panduan ini, **"anda" bermaksud pentadbir**, kecuali disebut SU. Jika SU s
 
 | Bila | Apa skrip buat | Siapa terima |
 |---|---|---|
-| **2 hari sebelum giliran**, sekitar 7 pagi (termasuk Sabtu dan Ahad). Contoh: giliran bermula Isnin, notis dihantar Sabtu. | Emel *"Giliran Last Man Out (MQS): ..."* dan **jemputan Google Calendar** (waktu bertugas setiap hari bekerja dalam giliran itu; lalai 18:00–18:15) | Pegawai bertugas |
-| **Setiap hari bertugas**, sekitar 7 pagi | Emel *"Hari ini: Pegawai Last Man Out (MQS), ..."* dengan senarai semak dan pautan Selesai | Pegawai bertugas |
-| **Hari pertama giliran**, sekitar 7 pagi | Emel dengan butang **Buka WhatsApp untuk (nama pegawai)** | SU |
-| **7 hari sebelum giliran**, jika pegawai itu tiada emel dalam Sheet | Amaran, supaya emelnya sempat diisi | Pentadbir |
-| **Setiap hari bertugas, selepas tugas** (jika **butang Selesai** dipasang, Langkah 11) | 18:15: peringatan jika pegawai belum menekan Selesai. 18:30: amaran jika masih belum | Pegawai (peringatan); Ketua Jabatan, salinan kepada SU, pentadbir dan pegawai itu (amaran) |
+| **2 hari sebelum giliran**, sekitar 7 pagi (termasuk Sabtu dan Ahad). Contoh: giliran bermula Isnin, notis dihantar Sabtu. | Emel *"Giliran Last Man Out (MQS): ..."* dan **jemputan Google Calendar** (waktu bertugas setiap hari bekerja dalam giliran itu; lalai 18:00–18:15) | PIC bertugas |
+| **Setiap hari bertugas**, sekitar 7 pagi | Emel *"Hari ini: PIC Last Man Out (MQS), ..."* dengan senarai semak dan pautan Selesai | PIC bertugas |
+| **Hari pertama giliran**, sekitar 7 pagi | Emel dengan butang **Buka WhatsApp untuk (nama PIC)** | SU |
+| **7 hari sebelum giliran**, jika PIC itu tiada emel dalam Sheet | Amaran, supaya emelnya sempat diisi | Pentadbir |
+| **Setiap hari bertugas, selepas tugas** (jika **butang Selesai** dipasang, Langkah 11) | 18:15: peringatan jika PIC belum menekan Selesai. 18:30: amaran jika masih belum | PIC (peringatan); Ketua Jabatan, salinan kepada SU, pentadbir dan PIC itu (amaran) |
 | Bila ada masalah (tiada emel, kuota, ralat, jemputan dibatalkan) | Emel laporan (hanya apabila ada masalah, sekali bagi setiap masalah) dan lajur **Catatan skrip** dalam Sheet | Pentadbir |
 
 - Skrip berjalan sendiri setiap pagi antara 7 dan 8 pagi (waktu Malaysia). Komputer atau telefon sesiapa tidak perlu dibuka.
-- Emel dihantar daripada akaun pentadbir atas nama **JPPP Smart Planner**, dan ditandatangani *"JPPP Smart Planner, Jabatan Pengurusan Perniagaan & Perakaunan, KPTM Kuantan"*. Jika pegawai membalas (contoh: bercuti atau berkursus), balasan sampai kepada **SU**.
+- Emel dihantar daripada akaun pentadbir atas nama **JPPP Smart Planner**, dan ditandatangani *"JPPP Smart Planner, Jabatan Pengurusan Perniagaan & Perakaunan, KPTM Kuantan"*. Jika PIC membalas (contoh: bercuti atau berkursus), balasan sampai kepada **SU**.
 - Jika larian 7 pagi terlepas (contohnya jadual automatik hilang), semakan 10 minit membuat kerja pagi itu sendiri mulai 8:05 pagi pada hari yang sama. Notis 2 hari sebelum dihantar selagi giliran belum bermula.
 - **Automatik tidak boleh terhenti tanpa disedari.** Larian 7 pagi dan semakan 10 minit saling memasang semula jadual yang hilang, dan pentadbir diemel apabila ini berlaku. Planner SU (tab Last Man Out) dan Sheet ini (semasa dibuka) memaparkan amaran jika automatik tidak berjalan. Hanya menu **Henti automatik** menghentikannya, dan itu juga diemel kepada pentadbir dan SU.
 - Notis yang sudah dihantar **tidak dihantar semula**, walaupun anda import jadual baharu.
@@ -40,10 +40,10 @@ WhatsApp tidak membenarkan skrip percuma menghantar mesej bagi pihak sesiapa. Ca
 Jadi skrip **menyediakan mesej untuk SU**. Pada hari pertama giliran, SU:
 
 1. Buka emel daripada JPPP Smart Planner (sebaiknya di telefon).
-2. Tekan butang **Buka WhatsApp untuk (nama pegawai)**.
-3. WhatsApp dibuka dengan mesej peringatan siap ditulis kepada pegawai itu. Tekan **Hantar**.
+2. Tekan butang **Buka WhatsApp untuk (nama PIC)**.
+3. WhatsApp dibuka dengan mesej peringatan siap ditulis kepada PIC itu. Tekan **Hantar**.
 
-Mesej WhatsApp ditandatangani *"Setiausaha Jabatan JPPP, KPTM Kuantan"* kerana SU yang menghantarnya dari telefon sendiri. Jika pegawai itu tiada No. WhatsApp dalam Sheet, emel itu memberi mesej untuk SU salin dan hantar sendiri.
+Mesej WhatsApp ditandatangani *"Setiausaha Jabatan JPPP, KPTM Kuantan"* kerana SU yang menghantarnya dari telefon sendiri. Jika PIC itu tiada No. WhatsApp dalam Sheet, emel itu memberi mesej untuk SU salin dan hantar sendiri.
 
 ---
 
@@ -82,7 +82,7 @@ Planner (dan jadual giliran) biasanya berada pada peranti **SU**. Pilih satu car
    `ID, Mula, Tamat, Masa mula, Masa tamat, Nama, Emel, No WhatsApp, Jawatan, Program, Cuti, Emel dihantar, Kalendar dihantar, WhatsApp dihantar, Had pengesahan, Kod pengesahan, Emel KJ, Hari tiada tugas`
 
    (Fail CSV daripada planner versi lama tidak mempunyai 4 lajur terakhir. Skrip masih berfungsi, tetapi butang Selesai memerlukan planner terkini.)
-6. Semak lajur **Emel**. Pegawai tanpa emel tidak akan menerima emel atau jemputan kalendar (skrip akan memberitahu pentadbir).
+6. Semak lajur **Emel**. PIC tanpa emel tidak akan menerima emel atau jemputan kalendar (skrip akan memberitahu pentadbir).
    Pastikan baris SU (Jawatan **Setiausaha**) mempunyai emel SU: ke situlah emel WhatsApp hari bertugas dihantar. Jika SU tiada dalam giliran, tetapkan emelnya melalui menu **Emel Setiausaha (WhatsApp)** (Langkah 4).
 7. Pastikan nama tab masih **Giliran**.
 
@@ -109,7 +109,7 @@ Menu **Last Man Out** mengandungi:
 |---|---|
 | **Pasang (sekali sahaja)** | Mulakan peringatan automatik setiap pagi |
 | **Uji tanpa hantar** | Lihat apa yang akan dihantar pada sesuatu tarikh. Tiada apa-apa dihantar. |
-| **Hantar emel ujian kepada saya** | Terima contoh emel pegawai, jemputan kalendar dan emel WhatsApp SU. Hanya anda (pentadbir) yang terima. |
+| **Hantar emel ujian kepada saya** | Terima contoh emel PIC, jemputan kalendar dan emel WhatsApp SU. Hanya anda (pentadbir) yang terima. |
 | **Jalankan sekarang** | Hantar sekarang notis yang perlu dihantar hari ini (tanpa tunggu esok pagi) |
 | **Status automatik** | Lihat sama ada automatik berjalan (larian harian dan semakan 10 minit terakhir). Jadual yang hilang dipasang semula serta-merta. |
 | **Pautan Selesai (web app)** | Simpan URL web app untuk butang Selesai (Langkah 11) |
@@ -155,14 +155,14 @@ Jika anda memasang selepas jam 8 pagi, notis yang perlu dihantar hari ini dihant
 
 1. Pilih **Last Man Out › Hantar emel ujian kepada saya**.
 2. Anda (pentadbir) menerima **dua emel bertanda [UJIAN]**:
-   - emel yang sama seperti yang akan diterima pegawai giliran seterusnya;
-   - contoh emel hari bertugas yang akan diterima SU, dengan butang WhatsApp. Anda boleh tekan butang itu untuk melihat mesej dalam WhatsApp, tetapi **jangan tekan Hantar** (mesej itu ditujukan kepada pegawai).
+   - emel yang sama seperti yang akan diterima PIC giliran seterusnya;
+   - contoh emel hari bertugas yang akan diterima SU, dengan butang WhatsApp. Anda boleh tekan butang itu untuk melihat mesej dalam WhatsApp, tetapi **jangan tekan Hantar** (mesej itu ditujukan kepada PIC).
 
    Kotak mesej selepas itu menunjukkan emel SU yang akan menerima emel WhatsApp sebenar.
 3. Satu acara **[UJIAN] Last Man Out (MQS): ...** dicipta dalam Google Calendar anda pada tarikh giliran seterusnya. Tiada jemputan dihantar kepada sesiapa.
    **Padam acara ujian itu** selepas menyemak: klik acara › ikon tong sampah › pilih **Semua acara** (All events).
 
-Ujian ini tidak dikira sebagai "sudah dihantar". Pegawai sebenar tetap menerima notis pada masanya.
+Ujian ini tidak dikira sebagai "sudah dihantar". PIC sebenar tetap menerima notis pada masanya.
 
 ---
 
@@ -188,11 +188,11 @@ Setiap kali SU mengubah giliran dalam planner (tukar giliran, **Cuti umum / tiad
 
 Apa yang skrip buat selepas itu:
 
-- Pegawai yang sudah dimaklumkan **tidak** menerima emel kali kedua.
-- Jika giliran ditukar **selepas** jemputan dihantar (hari D−2 atau D−1), jemputan kalendar pegawai lama **dibatalkan secara automatik**, dan pegawai baharu menerima emel serta jemputan pada larian pagi berikutnya. Untuk menghantar serta-merta, pilih **Jalankan sekarang**. Pegawai lama juga perlu dimaklumkan secara peribadi; emel laporan kepada pentadbir menyenaraikannya.
-- Jika giliran ditukar **selepas tugas bermula**, skrip tidak menghantar emel. Emel laporan kepada pentadbir meminta pegawai berkenaan dimaklumkan sendiri.
+- PIC yang sudah dimaklumkan **tidak** menerima emel kali kedua.
+- Jika giliran ditukar **selepas** jemputan dihantar (hari D−2 atau D−1), jemputan kalendar PIC lama **dibatalkan secara automatik**, dan PIC baharu menerima emel serta jemputan pada larian pagi berikutnya. Untuk menghantar serta-merta, pilih **Jalankan sekarang**. PIC lama juga perlu dimaklumkan secara peribadi; emel laporan kepada pentadbir menyenaraikannya.
+- Jika giliran ditukar **selepas tugas bermula**, skrip tidak menghantar emel. Emel laporan kepada pentadbir meminta PIC berkenaan dimaklumkan sendiri.
 - Minggu **Cuti umum / tiada tugas**: tiada notis. Jemputan yang sudah dihantar untuk minggu itu dibatalkan.
-- Butang Selesai (Langkah 11): apabila pegawai bagi sesuatu giliran ditukar, planner memberi **kod baharu** kepada giliran itu. Pautan lama tidak sah lagi; pegawai baharu menerima pautan baharu dalam emel dan WhatsApp.
+- Butang Selesai (Langkah 11): apabila PIC bagi sesuatu giliran ditukar, planner memberi **kod baharu** kepada giliran itu. Pautan lama tidak sah lagi; PIC baharu menerima pautan baharu dalam emel dan WhatsApp.
 
 Lajur **Emel dihantar**, **Kalendar dihantar**, **ID acara** dan **Catatan skrip** diisi oleh skrip. Tidak mengapa jika lajur itu hilang selepas import semula; rekod "sudah dihantar" juga disimpan dalam skrip.
 
@@ -215,8 +215,8 @@ Pilih **Last Man Out › Henti automatik** dan jawab **Yes** pada amaran. Skrip 
 
 | Masalah | Apa perlu dibuat |
 |---|---|
-| Pegawai kata tidak terima emel | Minta mereka semak folder **Spam** atau **Promosi** dan tekan **Bukan spam** (Not spam). Semak ejaan emel dalam lajur **Emel** dan lajur **Catatan skrip**. |
-| Pegawai tidak nampak acara dalam kalendar | Minta mereka buka emel jemputan dan tekan **Ya** (Yes). Semak lajur **Kalendar dihantar**. |
+| PIC kata tidak terima emel | Minta mereka semak folder **Spam** atau **Promosi** dan tekan **Bukan spam** (Not spam). Semak ejaan emel dalam lajur **Emel** dan lajur **Catatan skrip**. |
+| PIC tidak nampak acara dalam kalendar | Minta mereka buka emel jemputan dan tekan **Ya** (Yes). Semak lajur **Kalendar dihantar**. |
 | Emel laporan menyebut **kuota emel harian hampir habis** | Google mengehadkan bilangan emel sehari (akaun Google Workspace lebih kurang 1,500; Gmail peribadi 100). Skrip berhenti apabila baki kurang daripada 5 dan mencuba lagi esok, sebelum giliran bermula. Biasanya berlaku jika akaun yang sama menghantar emel beramai-ramai (mail merge). |
 | Mesej **Akses disekat**, **This app is blocked**, atau "pentadbir anda telah menyekat..." | Unit IT KPTM mungkin menyekat Apps Script atau skrip yang belum disahkan. Hubungi Unit IT KPTM dan minta Google Apps Script dibenarkan untuk akaun anda (skrip sendiri dalam satu Sheet, yang menghantar emel, mencipta acara kalendar dan berjalan setiap pagi). Sementara itu, SU membuang tanda tetapan di Langkah 7: planner akan memaparkan sepanduk dengan butang Emel / Kalendar / WhatsApp, satu tekan untuk setiap notis. |
 | Menu **Last Man Out** tidak muncul | Muat semula Sheet (**F5**, atau **Ctrl+R** / butang ⟳; pada sesetengah laptop F5 ialah butang mute) dan tunggu 10 saat. Pastikan kod sudah disimpan (Langkah 4). Jika anda log masuk ke lebih daripada satu akaun Google dalam pelayar yang sama, log keluar akaun lain atau guna tetingkap Inkognito. |
@@ -233,16 +233,16 @@ Pilih **Last Man Out › Henti automatik** dan jawab **Yes** pada amaran. Skrip 
 
 ## 11. Butang Selesai (pengesahan selepas tugas)
 
-Pilihan tambahan. Pegawai bertugas menekan **Selesai** selepas menyemak pejabat. Jika tiada pengesahan, Ketua Jabatan dimaklumkan secara automatik.
+Pilihan tambahan. PIC bertugas menekan **Selesai** selepas menyemak pejabat. Jika tiada pengesahan, Ketua Jabatan dimaklumkan secara automatik.
 
 ### 11.1 Apa yang berlaku
 
-- Mesej WhatsApp, emel D−2 dan jemputan Google Calendar mengandungi **pautan peribadi** pegawai, contohnya:
+- Mesej WhatsApp, emel D−2 dan jemputan Google Calendar mengandungi **pautan peribadi** PIC, contohnya:
   `https://script.google.com/macros/s/.../exec?t=lmo-2026-12-07&k=...`
-- Selepas tugas, pegawai membuka pautan itu, menanda **lima perkara** senarai semak, dan menekan **Selesai / Done**. Butang boleh ditekan mulai 12:00 pada hari bertugas.
-- **18:15**: jika belum disahkan, pegawai menerima emel peringatan dengan pautan yang sama.
+- Selepas tugas, PIC membuka pautan itu, menanda **lima perkara** senarai semak, dan menekan **Selesai / Done**. Butang boleh ditekan mulai 12:00 pada hari bertugas.
+- **18:15**: jika belum disahkan, PIC menerima emel peringatan dengan pautan yang sama.
 - **18:30** (had pengesahan): jika masih belum, **Ketua Jabatan** menerima emel *"... belum mengesahkan tugas"*, dengan **salinan kepada SU dan pentadbir**. Amaran sampai dalam masa lebih kurang 10 minit selepas had.
-- Jika pegawai menekan Selesai selepas amaran, status direkod **Lewat** dan Ketua Jabatan menerima satu emel susulan (salinan kepada SU dan pentadbir).
+- Jika PIC menekan Selesai selepas amaran, status direkod **Lewat** dan Ketua Jabatan menerima satu emel susulan (salinan kepada SU dan pentadbir).
 - Setiap pengesahan direkod dalam tab baharu **Pengesahan** (dicipta secara automatik): Tarikh, ID, Nama PIC, Masa disahkan, Status (**Tepat masa**, **Lewat**, **Tidak disahkan** atau **Tiada tugas**), Senarai semak, Peringatan PIC, Amaran KJ, Susulan KJ. Tab ini boleh dicetak sebagai **bukti audit MQS**.
 - Hari **Tiada tugas** (contohnya cuti umum di tengah minggu, ditanda dalam planner) dan hari Sabtu/Ahad tidak disemak. Tiada amaran.
 - Senarai semak kertas dan tandatangan masih boleh digunakan seperti biasa.
@@ -265,7 +265,7 @@ Pilihan tambahan. Pegawai bertugas menekan **Selesai** selepas menyemak pejabat.
 4. Tekan **Deploy**. Jika diminta, tekan **Authorize access** dan benarkan (seperti Langkah 5).
 5. Salin **Web app URL**. URL itu bermula `https://script.google.com/` dan **berakhir dengan `/exec`**.
 
-Kenapa **Anyone**: ramai pegawai membuka pautan WhatsApp dalam pelayar yang tidak log masuk ke akaun KPTM. Jika akses dihadkan, mereka melihat skrin log masuk, tidak dapat menekan Selesai, dan Ketua Jabatan menerima amaran palsu. Keselamatan dijaga oleh **kod rahsia** dalam setiap pautan: pautan tanpa kod yang betul hanya memaparkan *"Pautan ini tidak sah"*, tanpa nama sesiapa.
+Kenapa **Anyone**: ramai PIC membuka pautan WhatsApp dalam pelayar yang tidak log masuk ke akaun KPTM. Jika akses dihadkan, mereka melihat skrin log masuk, tidak dapat menekan Selesai, dan Ketua Jabatan menerima amaran palsu. Keselamatan dijaga oleh **kod rahsia** dalam setiap pautan: pautan tanpa kod yang betul hanya memaparkan *"Pautan ini tidak sah"*, tanpa nama sesiapa.
 
 ### 11.4 Simpan URL dalam Sheet
 
@@ -280,9 +280,9 @@ Pentadbir menghantar URL web app kepada SU. Kemudian SU:
 2. Tampal URL yang sama dalam **URL web app Selesai (pilihan)**. Semak **Had pengesahan Selesai** (lalai 18:30).
 3. **Eksport CSV untuk Google Sheet** dan import semula ke tab **Giliran** (Langkah 3).
 
-Buat Langkah 11.4 dan 11.5 pada hari yang sama, sebelum notis seterusnya dihantar, supaya pautan dalam mesej pegawai menggunakan kod yang sama seperti dalam Sheet.
+Buat Langkah 11.4 dan 11.5 pada hari yang sama, sebelum notis seterusnya dihantar, supaya pautan dalam mesej PIC menggunakan kod yang sama seperti dalam Sheet.
 
-Giliran yang sudah bermula sebelum URL disimpan tidak akan menimbulkan amaran (pegawai itu belum menerima pautan).
+Giliran yang sudah bermula sebelum URL disimpan tidak akan menimbulkan amaran (PIC itu belum menerima pautan).
 
 ### 11.6 Emel Ketua Jabatan
 
@@ -293,7 +293,7 @@ Giliran yang sudah bermula sebelum URL disimpan tidak akan menimbulkan amaran (p
 ### 11.7 Uji dengan selamat
 
 - **Uji tanpa hantar** kini menerima masa: tulis contohnya `8/12/2026 18:35`. Kotak itu menyenaraikan peringatan dan amaran yang **akan** dihantar pada masa itu. Tiada apa-apa dihantar.
-- **Hantar emel ujian kepada saya**: emel ujian mengandungi pautan Selesai sebenar pegawai seterusnya. Anda boleh membukanya untuk melihat halaman (membuka pautan tidak merekod apa-apa), tetapi **jangan tekan Selesai** bagi pihak pegawai.
+- **Hantar emel ujian kepada saya**: emel ujian mengandungi pautan Selesai sebenar PIC seterusnya. Anda boleh membukanya untuk melihat halaman (membuka pautan tidak merekod apa-apa), tetapi **jangan tekan Selesai** bagi pihak PIC.
 
 ### 11.8 Bila kod dikemas kini kemudian
 
@@ -307,18 +307,18 @@ Langkah ini juga mengaktifkan semakan status yang digunakan oleh planner SU (*Au
 
 Pentadbir KPTM mungkin hanya membenarkan **Anyone within Kolej Poly-Tech MARA**. Pilih itu buat sementara, dan:
 
-- pegawai mesti membuka pautan dalam pelayar yang log masuk dengan akaun `@kptm.edu.my` (dalam WhatsApp: tekan lama pautan › **Buka dalam Chrome** atau **Safari**);
+- PIC mesti membuka pautan dalam pelayar yang log masuk dengan akaun `@kptm.edu.my` (dalam WhatsApp: tekan lama pautan › **Buka dalam Chrome** atau **Safari**);
 - jangkakan beberapa amaran palsu kepada Ketua Jabatan sehingga Unit IT membenarkan **Anyone**. Minta Unit IT KPTM membenarkannya.
 
 ### 11.10 Masalah lazim (butang Selesai)
 
 | Masalah | Apa perlu dibuat |
 |---|---|
-| Pegawai melihat *"Pautan ini tidak sah atau telah dibatalkan"* | Giliran diubah dalam planner (kod baharu) tetapi CSV belum diimport semula, atau pegawai membuka pautan lama selepas giliran ditukar. Eksport dan import semula, kemudian hantar pautan terkini. |
-| Pegawai melihat skrin log masuk Google | Semak **Who has access** = **Anyone** (Langkah 11.3), atau lihat Langkah 11.9. |
+| PIC melihat *"Pautan ini tidak sah atau telah dibatalkan"* | Giliran diubah dalam planner (kod baharu) tetapi CSV belum diimport semula, atau PIC membuka pautan lama selepas giliran ditukar. Eksport dan import semula, kemudian hantar pautan terkini. |
+| PIC melihat skrin log masuk Google | Semak **Who has access** = **Anyone** (Langkah 11.3), atau lihat Langkah 11.9. |
 | *"Butang Selesai boleh ditekan mulai 12:00"* | Pautan dibuka sebelum 12:00 pada hari bertugas. Cuba lagi selepas tugas. |
-| *"Tiada tugas Last Man Out untuk ... hari ini"* | Bukan hari bertugas pegawai itu (atau hari itu ditanda **Tiada tugas**). |
-| Ketua Jabatan menerima amaran walaupun pegawai sudah bertugas | Pegawai terlupa menekan Selesai. Status kekal dalam tab Pengesahan; jika pegawai menekan Selesai selepas itu, Ketua Jabatan menerima emel susulan. |
+| *"Tiada tugas Last Man Out untuk ... hari ini"* | Bukan hari bertugas PIC itu (atau hari itu ditanda **Tiada tugas**). |
+| Ketua Jabatan menerima amaran walaupun PIC sudah bertugas | PIC terlupa menekan Selesai. Status kekal dalam tab Pengesahan; jika PIC menekan Selesai selepas itu, Ketua Jabatan menerima emel susulan. |
 | Mahu hentikan amaran Selesai sahaja | Dalam Apps Script, ubah `CONFIRM: true` kepada `CONFIRM: false`, dan simpan. Notis giliran (emel, kalendar, WhatsApp) diteruskan. |
 | Mahu tukar masa peringatan | `REMIND_BEFORE: 15` (minit sebelum had; `0` = tiada peringatan). Had pengesahan ditetapkan dalam planner. |
 
@@ -374,8 +374,8 @@ Skrip yang sama juga menjaga **tugasan mesyuarat** (Modul 1 planner). Tiada skri
 
 - Google Sheet ini mengandungi nama, emel dan nombor telefon staf. **Jangan kongsi** dengan orang yang tidak berkenaan.
 - **Jangan muat naik** fail CSV ahli atau CSV giliran ke GitHub atau tempat awam.
-- Planner dan skrip ini tidak menghantar data ke mana-mana pelayan lain. Emel dan jemputan dihantar daripada akaun pentadbir terus kepada pegawai bertugas, SU dan (untuk amaran) Ketua Jabatan sahaja.
+- Planner dan skrip ini tidak menghantar data ke mana-mana pelayan lain. Emel dan jemputan dihantar daripada akaun pentadbir terus kepada PIC bertugas, SU dan (untuk amaran) Ketua Jabatan sahaja.
 - Jika Pautan Siap PIC diaktifkan, planner menyalin tugasan yang dihantar dengan pautan (teks tugasan, nama dan emel PIC, tarikh akhir, nama mesyuarat) ke tab **Tugasan** dalam Sheet ini sahaja. Catatan PIC disimpan di situ dan dihantar kepada SU.
 - **Kunci planner** membolehkan sesiapa menghantar tugasan ke Sheet ini. Jangan kongsi kunci itu atau pautan Aktifkan; jika terdedah, buat kunci baharu (Kunci planner (Tugasan) › **NO**).
 - Adalah baik untuk memaklumkan staf bahawa emel kerja dan No. WhatsApp mereka digunakan untuk peringatan giliran Last Man Out.
-- Halaman butang Selesai hanya memaparkan nama pegawai kepada orang yang memegang pautan peribadi dengan kod yang betul. Jangan kongsi pautan pegawai lain.
+- Halaman butang Selesai hanya memaparkan nama PIC kepada orang yang memegang pautan peribadi dengan kod yang betul. Jangan kongsi pautan PIC lain.

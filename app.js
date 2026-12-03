@@ -169,8 +169,8 @@
       lmoSentOn: function (d) { return "Sent " + d; }, lmoToSendNow: "To send now", lmoToSendOn: function (d) { return "To send on " + d; },
       lmoWaLine: "WhatsApp reminder", lmoWaToday: "To send today",
       lmoConfirmTitle: "Done confirmation",
-      lmoConfirmAuto: function (had) { return "The officer presses Done after the duty each evening (deadline " + had + "). If not, the Head of Department is told automatically."; },
-      lmoConfirmManual: function (had) { return "The officer tells you SELESAI after the duty each evening (deadline " + had + "). If not, the planner asks you to tell the Head of Department."; },
+      lmoConfirmAuto: function (had) { return "The PIC presses Done after the duty each evening (deadline " + had + "). If not, the Head of Department is told automatically."; },
+      lmoConfirmManual: function (had) { return "The PIC tells you SELESAI after the duty each evening (deadline " + had + "). If not, the planner asks you to tell the Head of Department."; },
       lmoDaysAria: "Duty days", dayStToday: "Today", dayStOk: "Done", dayStOff: "No duty", dayStPending: "Not confirmed", dayStKj: "HoD told",
       lmoUpcoming: "Coming up", lmoEmailAuto: function (d) { return "Automatic email " + d; }, lmoEmailOn: function (d) { return "Email " + d; },
       lmoManage: "Manage rota", lmoNeedAct: "Needs action",
@@ -298,10 +298,10 @@
       rExported: function (n) { return "Rota CSV exported (" + n + (n === 1 ? " row)" : " rows)"); },
       rList: "Turns",
       rShowPast: function (n) { return "Show " + n + (n === 1 ? " past turn" : " past turns"); }, rHidePast: "Hide past turns",
-      rPerson: function (p) { return "Duty officer, " + p; }, rNoPerson: "— Choose officer —",
+      rPerson: function (p) { return "Duty PIC, " + p; }, rNoPerson: "— Choose PIC —",
       rOff: "Public holiday / no duty",
       rSwapConfirm: function (b, pa, a, pb) { return "Swap turns? " + b + " takes " + pa + " and " + a + " takes " + pb + ". Notices for both turns will be sent again."; },
-      rSwapped: "Turns swapped", rReplaced: "Duty officer changed",
+      rSwapped: "Turns swapped", rReplaced: "Duty PIC changed",
       rTellOld: function (n) { return "Let " + n + " know the turn has changed"; },
       rOffOn: "Marked as no duty. Later turns moved back by one, so nobody loses a turn.",
       rOffOff: "No-duty mark removed. Turns moved forward again.",
@@ -316,25 +316,25 @@
       lmoList: "1. All lights off\n2. Air-conditioning & fans off\n3. Main switch off / plugs unplugged\n4. Main door & windows locked\n5. Sign the form & record time out",
       lmoSignoff: "Secretary, JPPP Department, KPTM Kuantan",
       lmoWaMsg: function (name, oneDay, period, from, list, signoff, confirm) {
-        return "Hi " + name + ",\n\nReminder: you are the *Last Man Out officer* " + (oneDay ? "today" : "this week") + " (" + period + ").\n\n" +
+        return "Hi " + name + ",\n\nReminder: you are the *Last Man Out PIC* " + (oneDay ? "today" : "this week") + " (" + period + ").\n\n" +
           "Before leaving (around " + from + "), please make sure:\n" + list + "\n\n" + confirm + "\n\nThank you.\n" + signoff;
       },
       lmoMailSubject: function (period) { return "Last Man Out duty (MQS): " + period; },
       lmoMailBody: function (name, period, from, to, list, signoff, confirm) {
-        return "Hi " + name + ",\n\nYou are scheduled as the Last Man Out officer (MQS) for the JPPP Department on " + period + ".\n\n" +
+        return "Hi " + name + ",\n\nYou are scheduled as the Last Man Out PIC (MQS) for the JPPP Department on " + period + ".\n\n" +
           "On each duty day, before leaving the office (around " + from + "–" + to + "):\n" + list + "\n\n" + confirm + "\n\n" +
           "A Google Calendar invitation is also being sent. If you cannot do this duty (leave/course), please let me know as soon as possible so the turn can be swapped.\n\nThank you.\n" + signoff;
       },
       lmoCalText: function (n) { return "Last Man Out (MQS): " + n; },
-      lmoCalDetails: function (list, confirm) { return "Last Man Out officer duty before leaving the office:\n" + list + "\n\n" + confirm + "\n\nLast Man Out duty roster, JPPP Department, KPTM Kuantan (MQS)."; },
+      lmoCalDetails: function (list, confirm) { return "Last Man Out PIC duty before leaving the office:\n" + list + "\n\n" + confirm + "\n\nLast Man Out duty roster, JPPP Department, KPTM Kuantan (MQS)."; },
       pRosterTitle: "Weekly Last Man Out Duty Roster (MQS)", pRosterTitleDay: "Daily Last Man Out Duty Roster (MQS)",
       pDept: "Business Management & Accounting Department, KPTM Kuantan",
       pDutyTime: function (a, b) { return "Duty time: " + a + "–" + b + ", Monday to Friday"; },
       pMqs: "MQS audit evidence: energy saving & office safety",
-      pBil: "No.", pWeek: "Week / Date", pName: "Officer", pRole: "Role / Programme", pSign: "Signature", pNote: "Remarks",
+      pBil: "No.", pWeek: "Week / Date", pName: "PIC", pRole: "Role / Programme", pSign: "Signature", pNote: "Remarks",
       pHoliday: "Public holiday",
       pCheckTitle: "Last Man Out Daily Checklist",
-      pDate: "Date", pOfficer: "Officer", pLights: "Lights", pAc: "Air-conditioning", pSwitch: "Main switch / plugs",
+      pDate: "Date", pOfficer: "PIC", pLights: "Lights", pAc: "Air-conditioning", pSwitch: "Main switch / plugs",
       pDoor: "Door & windows locked", pTimeOut: "Time out",
       pCheckedBy: "Checked by: ______________________________     Date: ________________",
       pPrinted: function (d) { return "Printed on " + d; },
@@ -354,7 +354,7 @@
       },
       lmoKjSubject: function (pic, d) { return "Last Man Out " + d + ": " + pic + " has not confirmed the duty"; },
       lmoKjMsg: function (kj, pic, d, had, signoff) {
-        return "Dear " + kj + ",\n\nFor your information, the Last Man Out officer on " + d + ", " + pic + ", has not confirmed the Last Man Out (MQS) checklist by " + had + ". I am following up.\n\nThank you.\n" + signoff;
+        return "Dear " + kj + ",\n\nFor your information, the Last Man Out PIC on " + d + ", " + pic + ", has not confirmed the Last Man Out (MQS) checklist by " + had + ". I am following up.\n\nThank you.\n" + signoff;
       },
       lmoKjBanner: function (pic, d, had) { return "Last Man Out: " + pic + " has not confirmed Done for " + d + " (deadline " + had + ")."; },
       kjMark: "Mark done", kjMarkAria: function (pic, d) { return "Mark done: " + pic + ", " + d; },
@@ -459,8 +459,8 @@
       lmoSentOn: function (d) { return "Dihantar " + d; }, lmoToSendNow: "Perlu dihantar sekarang", lmoToSendOn: function (d) { return "Dihantar pada " + d; },
       lmoWaLine: "Peringatan WhatsApp", lmoWaToday: "Perlu dihantar hari ini",
       lmoConfirmTitle: "Pengesahan Selesai",
-      lmoConfirmAuto: function (had) { return "Pegawai tekan Selesai selepas tugas setiap petang (had " + had + "). Jika tiada, Ketua Jabatan dimaklumkan secara automatik."; },
-      lmoConfirmManual: function (had) { return "Pegawai maklumkan SELESAI kepada anda selepas tugas setiap petang (had " + had + "). Jika tiada, planner akan minta anda maklumkan Ketua Jabatan."; },
+      lmoConfirmAuto: function (had) { return "PIC tekan Selesai selepas tugas setiap petang (had " + had + "). Jika tiada, Ketua Jabatan dimaklumkan secara automatik."; },
+      lmoConfirmManual: function (had) { return "PIC maklumkan SELESAI kepada anda selepas tugas setiap petang (had " + had + "). Jika tiada, planner akan minta anda maklumkan Ketua Jabatan."; },
       lmoDaysAria: "Hari bertugas", dayStToday: "Hari ini", dayStOk: "Selesai", dayStOff: "Tiada tugas", dayStPending: "Belum sahkan", dayStKj: "KJ dimaklumkan",
       lmoUpcoming: "Akan datang", lmoEmailAuto: function (d) { return "Emel automatik " + d; }, lmoEmailOn: function (d) { return "Emel " + d; },
       lmoManage: "Urus giliran", lmoNeedAct: "Perlu tindakan",
@@ -588,10 +588,10 @@
       rExported: function (n) { return "CSV giliran dieksport (" + n + " baris)"; },
       rList: "Senarai giliran",
       rShowPast: function (n) { return "Tunjuk " + n + " giliran lepas"; }, rHidePast: "Sembunyi giliran lepas",
-      rPerson: function (p) { return "Pegawai bertugas, " + p; }, rNoPerson: "— Pilih pegawai —",
+      rPerson: function (p) { return "PIC bertugas, " + p; }, rNoPerson: "— Pilih PIC —",
       rOff: "Cuti umum / tiada tugas",
       rSwapConfirm: function (b, pa, a, pb) { return "Tukar giliran? " + b + " ambil giliran " + pa + " dan " + a + " ambil giliran " + pb + ". Notis bagi kedua-dua giliran akan dihantar semula."; },
-      rSwapped: "Giliran ditukar", rReplaced: "Pegawai bertugas ditukar",
+      rSwapped: "Giliran ditukar", rReplaced: "PIC bertugas ditukar",
       rTellOld: function (n) { return "Maklumkan " + n + " bahawa giliran telah ditukar"; },
       rOffOn: "Ditanda tiada tugas. Giliran seterusnya dianjak satu, jadi tiada sesiapa terlepas giliran.",
       rOffOff: "Tanda tiada tugas dibatalkan. Giliran dikembalikan seperti asal.",
@@ -606,25 +606,25 @@
       lmoList: "1. Semua lampu ditutup\n2. Penyaman udara & kipas dimatikan\n3. Suis utama dimatikan / palam dicabut\n4. Pintu utama & tingkap dikunci\n5. Tandatangan borang & catat masa keluar",
       lmoSignoff: "Setiausaha Jabatan JPPP, KPTM Kuantan",
       lmoWaMsg: function (name, oneDay, period, from, list, signoff, confirm) {
-        return "Salam " + name + ",\n\nPeringatan: tuan/puan bertugas sebagai *Pegawai Last Man Out* " + (oneDay ? "hari ini" : "minggu ini") + " (" + period + ").\n\n" +
+        return "Salam " + name + ",\n\nPeringatan: tuan/puan bertugas sebagai *PIC Last Man Out* " + (oneDay ? "hari ini" : "minggu ini") + " (" + period + ").\n\n" +
           "Sebelum pulang (sekitar " + from + "), sila pastikan:\n" + list + "\n\n" + confirm + "\n\nTerima kasih.\n" + signoff;
       },
       lmoMailSubject: function (period) { return "Giliran Last Man Out (MQS): " + period; },
       lmoMailBody: function (name, period, from, to, list, signoff, confirm) {
-        return "Salam " + name + ",\n\nTuan/puan dijadualkan sebagai Pegawai Last Man Out (MQS) Jabatan JPPP pada " + period + ".\n\n" +
+        return "Salam " + name + ",\n\nTuan/puan dijadualkan sebagai PIC Last Man Out (MQS) Jabatan JPPP pada " + period + ".\n\n" +
           "Setiap hari bertugas, sebelum meninggalkan pejabat (sekitar " + from + "–" + to + "):\n" + list + "\n\n" + confirm + "\n\n" +
           "Jemputan Google Calendar turut dihantar. Jika tidak dapat bertugas (cuti/kursus), sila maklumkan saya segera supaya giliran boleh ditukar.\n\nTerima kasih.\n" + signoff;
       },
       lmoCalText: function (n) { return "Last Man Out (MQS): " + n; },
-      lmoCalDetails: function (list, confirm) { return "Tugas Pegawai Last Man Out sebelum meninggalkan pejabat:\n" + list + "\n\n" + confirm + "\n\nJadual Bertugas Last Man Out, Jabatan JPPP, KPTM Kuantan (MQS)."; },
+      lmoCalDetails: function (list, confirm) { return "Tugas PIC Last Man Out sebelum meninggalkan pejabat:\n" + list + "\n\n" + confirm + "\n\nJadual Bertugas Last Man Out, Jabatan JPPP, KPTM Kuantan (MQS)."; },
       pRosterTitle: "Jadual Bertugas Mingguan Last Man Out (MQS)", pRosterTitleDay: "Jadual Bertugas Harian Last Man Out (MQS)",
       pDept: "Jabatan Pengurusan Perniagaan & Perakaunan, KPTM Kuantan",
       pDutyTime: function (a, b) { return "Masa bertugas: " + a + "–" + b + ", Isnin hingga Jumaat"; },
       pMqs: "Bukti audit MQS: penjimatan tenaga & keselamatan pejabat",
-      pBil: "Bil.", pWeek: "Minggu / Tarikh", pName: "Nama Pegawai", pRole: "Jawatan / Program", pSign: "Tandatangan", pNote: "Catatan",
+      pBil: "Bil.", pWeek: "Minggu / Tarikh", pName: "Nama PIC", pRole: "Jawatan / Program", pSign: "Tandatangan", pNote: "Catatan",
       pHoliday: "Cuti umum",
       pCheckTitle: "Senarai Semak Harian Last Man Out",
-      pDate: "Tarikh", pOfficer: "Pegawai", pLights: "Lampu", pAc: "Penyaman udara", pSwitch: "Suis utama / palam",
+      pDate: "Tarikh", pOfficer: "PIC", pLights: "Lampu", pAc: "Penyaman udara", pSwitch: "Suis utama / palam",
       pDoor: "Pintu & tingkap dikunci", pTimeOut: "Masa keluar",
       pCheckedBy: "Disemak oleh: ______________________________     Tarikh: ________________",
       pPrinted: function (d) { return "Dicetak pada " + d; },
@@ -644,7 +644,7 @@
       },
       lmoKjSubject: function (pic, d) { return "Last Man Out " + d + ": " + pic + " belum mengesahkan tugas"; },
       lmoKjMsg: function (kj, pic, d, had, signoff) {
-        return "Salam " + kj + ",\n\nUntuk makluman, Pegawai Last Man Out pada " + d + ", " + pic + ", belum mengesahkan senarai semak Last Man Out (MQS) sehingga " + had + ". Saya sedang membuat susulan.\n\nTerima kasih.\n" + signoff;
+        return "Salam " + kj + ",\n\nUntuk makluman, PIC Last Man Out pada " + d + ", " + pic + ", belum mengesahkan senarai semak Last Man Out (MQS) sehingga " + had + ". Saya sedang membuat susulan.\n\nTerima kasih.\n" + signoff;
       },
       lmoKjBanner: function (pic, d, had) { return "Last Man Out: " + pic + " belum sahkan Selesai untuk " + d + " (had " + had + ")."; },
       kjMark: "Tanda Selesai", kjMarkAria: function (pic, d) { return "Tanda Selesai: " + pic + ", " + d; },
@@ -2500,7 +2500,7 @@
       var parts = due.slice(0, 3).map(function (d) {
         return personName(d.e) + " (" + d.chs.map(function (x) { return chName(x.ch, true); }).join(", ") + ")";
       }).join(", ");
-      // Only the WhatsApp of this week's officer: short title + one line (as designed); otherwise the full sentence
+      // Only the WhatsApp of this week's PIC: short title + one line (as designed); otherwise the full sentence
       $("lmoTitle").textContent = onlyWa ? T("lmoNoticeTitle", personName(first.e)) : T("lmoBanner", parts + (due.length > 3 ? " " + T("lmoMore", due.length - 3) : ""));
       $("lmoText").textContent = onlyWa ? T("lmoNoticeWa") : "";
       $("lmoText").hidden = !onlyWa;
@@ -2952,7 +2952,7 @@
 
 
   /* ================================================================
-     Last Man Out tab: this week's officer, what was sent, Selesai, coming up.
+     Last Man Out tab: this week's PIC, what was sent, Selesai, coming up.
      The rota tools themselves ("Urus giliran") are the rota dialog below, unchanged.
      ================================================================ */
   function dmyShort(iso) { return shortDay(iso); }

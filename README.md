@@ -65,7 +65,7 @@ Backups from the earlier versions still import, and are mapped the same way.
 
 ## Last Man Out (MQS): rota and reminders
 
-The **Last Man Out** tab runs the department's weekly **Last Man Out** duty under the **MARA Ecosystem Quality Standard (MQS)**: the officer on duty is the last to leave and checks that lights, fans and air-conditioning are off (energy saving) and that the main switch is off and doors and windows are locked (office safety). The tab shows this week's officer, what has been sent, each day's *Selesai* (done) confirmation and the next turns. **Urus giliran** (manage rota) holds the tools: it builds the rota, reminds each officer on time, and prints the MQS evidence.
+The **Last Man Out** tab runs the department's weekly **Last Man Out** duty under the **MARA Ecosystem Quality Standard (MQS)**: the PIC on duty is the last to leave and checks that lights, fans and air-conditioning are off (energy saving) and that the main switch is off and doors and windows are locked (office safety). The tab shows this week's PIC, what has been sent, each day's *Selesai* (done) confirmation and the next turns. **Urus giliran** (manage rota) holds the tools: it builds the rota, reminds each PIC on time, and prints the MQS evidence.
 
 **1. Import the department's members once.** In **Lagi › Kenalan jabatan** (team contacts), import a CSV with these columns (BM header; the English header `Name,WhatsApp no.,Email,Role,Programme,LMO rota` also works):
 
@@ -92,13 +92,13 @@ Keep this file on your own computer. It must never be uploaded to this repositor
 
 | When | What | To whom |
 |---|---|---|
-| 2 days before the turn (a Monday turn is notified on Saturday) | Email + Google Calendar invitation (duty time every working day of the turn) | Duty officer |
-| First day of the turn | WhatsApp reminder with the checklist | Duty officer |
-| Every duty day, after the duty | Press **Selesai** (Done) to confirm the checklist, by the confirmation deadline (default 6:30 pm) | Duty officer |
+| 2 days before the turn (a Monday turn is notified on Saturday) | Email + Google Calendar invitation (duty time every working day of the turn) | Duty PIC |
+| First day of the turn | WhatsApp reminder with the checklist | Duty PIC |
+| Every duty day, after the duty | Press **Selesai** (Done) to confirm the checklist, by the confirmation deadline (default 6:30 pm) | Duty PIC |
 
 The planner has no server, so on the days you must act, a notice on the Meetings screen and a red dot on the Last Man Out tab tell you, with one-tap Email / Calendar / WhatsApp buttons. It remembers what was sent and flags late notices. To send the email and calendar invitation fully automatically, use the Google Apps Script below.
 
-**5. Print the MQS evidence.** **Cetak jadual** prints the duty roster (week/date, officer, role/programme, signature, remarks). **Cetak senarai semak** prints a 4-week daily checklist (lights, air-conditioning, main switch/plugs, doors and windows locked, time out, signature) with a "checked by" line for the MQS committee.
+**5. Print the MQS evidence.** **Cetak jadual** prints the duty roster (week/date, PIC, role/programme, signature, remarks). **Cetak senarai semak** prints a 4-week daily checklist (lights, air-conditioning, main switch/plugs, doors and windows locked, time out, signature) with a "checked by" line for the MQS committee.
 
 ![Phone: the Last Man Out tab](docs/screenshot-lmo.png)
 
@@ -106,12 +106,12 @@ The planner has no server, so on the days you must act, a notice on the Meetings
 
 An optional script in [`automation/`](automation/) runs every morning (about 7 am Malaysia time, weekends included). Any staff member can install it in their own KPTM Google account; that person is the **admin**. Emails and invitations go out from the admin's account under the sender name **JPPP Smart Planner**.
 
-- **2 days before each turn**, it emails the duty officer and sends a Google Calendar invitation (a daily series for a weekly turn, at the duty time, with a 30-minute pop-up reminder on the admin's copy). Replies go to the secretary (Reply-To).
+- **2 days before each turn**, it emails the duty PIC and sends a Google Calendar invitation (a daily series for a weekly turn, at the duty time, with a 30-minute pop-up reminder on the admin's copy). Replies go to the secretary (Reply-To).
 - **On the first day of the turn**, it emails the **secretary (SU)** a one-tap `wa.me` link with the WhatsApp reminder already written. WhatsApp cannot be sent automatically without the paid WhatsApp Business Platform, so she only taps **Send** on her phone.
 - The SU's address comes from, in order: the menu **Last Man Out › Emel Setiausaha (WhatsApp)**, the email on the rota row whose Jawatan is Setiausaha, or the admin.
 - It never sends the same notice twice, catches up after a missed morning (until the turn starts), skips holiday weeks, cancels the old invitation when a turn is swapped, and stops before the daily email quota runs out. Problems (missing email, errors, quota, cancelled invitations) go to the **admin** in a short report, once per problem. If the SU installed the script herself, everything arrives in one daily summary.
 
-**Message texts.** The WhatsApp text is the SU's own message, so it is identical to the planner's and signed "Setiausaha Jabatan JPPP, KPTM Kuantan". The script's **emails** intentionally differ from the planner's (which the SU sends herself in planner-only mode): they are signed "JPPP Smart Planner, Jabatan Pengurusan Perniagaan & Perakaunan, KPTM Kuantan" and ask officers to tell the **Setiausaha Jabatan** (not "saya") if they cannot do the duty. Calendar titles and descriptions are the same in both.
+**Message texts.** The WhatsApp text is the SU's own message, so it is identical to the planner's and signed "Setiausaha Jabatan JPPP, KPTM Kuantan". The script's **emails** intentionally differ from the planner's (which the SU sends herself in planner-only mode): they are signed "JPPP Smart Planner, Jabatan Pengurusan Perniagaan & Perakaunan, KPTM Kuantan" and ask PICs to tell the **Setiausaha Jabatan** (not "saya") if they cannot do the duty. Calendar titles and descriptions are the same in both.
 
 Setup: the SU exports **Eksport CSV untuk Google Sheet** from her planner; the admin imports it into a private Google Sheet tab named `Giliran` (or shares the Sheet with the SU so she can import it), pastes [`LastManOut.gs`](automation/LastManOut.gs) into **Extensions › Apps Script**, then chooses **Last Man Out › Pasang (sekali sahaja)**. Step-by-step guide in Bahasa Melayu: **[automation/PANDUAN.md](automation/PANDUAN.md)**. Afterwards, the SU ticks **Emel & kalendar dihantar automatik oleh Google Apps Script** in **Urus giliran › Tetapan giliran**, so the planner only asks her for the WhatsApp.
 
@@ -130,13 +130,13 @@ The script finds columns by name (any order), still reads the older 14-column fi
 
 ### Done confirmation ("Selesai") and escalation to the Ketua Jabatan
 
-The owner's MQS requirement: after the duty, the officer confirms the checklist; if they do not, the Ketua Jabatan (head of department) is told.
+The owner's MQS requirement: after the duty, the PIC confirms the checklist; if they do not, the Ketua Jabatan (head of department) is told.
 
-- **Personal link.** With the script deployed as a web app (Execute as: Me; Who has access: Anyone), every WhatsApp message, D−2 email and calendar invitation carries the officer's own link, `{web app URL}?t={ID}&k={code}`. The page (Bahasa Melayu, phone-first, accessible) shows the five checklist items; **Selesai / Done** is enabled once all five are ticked, from 12:00 on the duty day. Opening a link never records anything; only the button does, and pressing it twice changes nothing. A wrong or outdated code shows "Pautan ini tidak sah" without any name.
-- **Timing (defaults).** 6:15 pm: reminder email to the officer if not yet confirmed. 6:30 pm (the deadline): alert email to the Ketua Jabatan with the secretary and the admin in cc. A confirmation after the deadline is recorded as *Lewat* (late) and the Ketua Jabatan gets one follow-up email. A trigger checks every 10 minutes from 5 pm on weekdays; if all of an evening's checks failed, the next morning's run sends the alert once, marked "(semalam)".
+- **Personal link.** With the script deployed as a web app (Execute as: Me; Who has access: Anyone), every WhatsApp message, D−2 email and calendar invitation carries the PIC's own link, `{web app URL}?t={ID}&k={code}`. The page (Bahasa Melayu, phone-first, accessible) shows the five checklist items; **Selesai / Done** is enabled once all five are ticked, from 12:00 on the duty day. Opening a link never records anything; only the button does, and pressing it twice changes nothing. A wrong or outdated code shows "Pautan ini tidak sah" without any name.
+- **Timing (defaults).** 6:15 pm: reminder email to the PIC if not yet confirmed. 6:30 pm (the deadline): alert email to the Ketua Jabatan with the secretary and the admin in cc. A confirmation after the deadline is recorded as *Lewat* (late) and the Ketua Jabatan gets one follow-up email. A trigger checks every 10 minutes from 5 pm on weekdays; if all of an evening's checks failed, the next morning's run sends the alert once, marked "(semalam)".
 - **No false alarms** for public holidays, no-duty days inside a weekly turn (`Hari tiada tugas`), weekends, or turns that began before the web app was set up.
-- **MQS evidence.** Each day is recorded in the Sheet tab **Pengesahan**: date, turn, officer, time confirmed, status (*Tepat masa*, *Lewat*, *Tidak disahkan*, *Tiada tugas*), checklist, reminder, alert and follow-up times.
-- **Without the web app**, the messages instead ask the officer to tell the secretary "SELESAI" by WhatsApp or email, and after the deadline the planner shows a notice (and the day in the Last Man Out tab) with **Tanda Selesai** and one-tap WhatsApp / email buttons to inform the Ketua Jabatan.
+- **MQS evidence.** Each day is recorded in the Sheet tab **Pengesahan**: date, turn, PIC, time confirmed, status (*Tepat masa*, *Lewat*, *Tidak disahkan*, *Tiada tugas*), checklist, reminder, alert and follow-up times.
+- **Without the web app**, the messages instead ask the PIC to tell the secretary "SELESAI" by WhatsApp or email, and after the deadline the planner shows a notice (and the day in the Last Man Out tab) with **Tanda Selesai** and one-tap WhatsApp / email buttons to inform the Ketua Jabatan.
 - **Ketua Jabatan email**, in order: the menu **Last Man Out › Emel Ketua Jabatan** (e.g. an acting KJ), else the `Emel KJ` column, else the alert goes to the secretary (admin in cc) with a note explaining why.
 - **Security.** Codes are random (about 122 to 128 bits). Because "Anyone" can call the script's public functions from the page, the menu functions do nothing outside the Sheet, and only `confirmLmo` records a confirmation.
 
