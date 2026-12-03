@@ -34,9 +34,16 @@
     <div class="auth-card">
       <span class="logo logo-lg" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
       <h1 id="authTitle">JPPP Smart Planner</h1>
-      <p class="auth-lead" data-i18n="authLead">Sign in with your KPTM Google account.</p>
-      <div class="auth-btn" id="authBtn"></div>
-      <p class="err" id="authErr" role="alert" hidden></p>
+      <p class="auth-lead" data-i18n="authLead">Sign in with your username and password.</p>
+      <form class="auth-form" id="authForm" novalidate>
+        <label class="auth-field"><span data-i18n="authUser">Username</span>
+          <input class="input" id="authU" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
+        <label class="auth-field"><span data-i18n="authPass">Password</span>
+          <span class="auth-pass"><input class="input" id="authP" name="password" type="password" autocomplete="current-password" required>
+          <button class="btn btn-quiet btn-sm" type="button" id="authShow" aria-pressed="false" data-i18n="authShow">Show</button></span></label>
+        <p class="err" id="authErr" role="alert" hidden></p>
+        <button class="btn btn-primary auth-go" type="submit" id="authGo" data-i18n="authGo">Sign in</button>
+      </form>
       <p class="auth-note" data-i18n="authNote">For authorised users of Jabatan JPPP only.</p>
     </div>
   </section>

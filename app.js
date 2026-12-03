@@ -136,9 +136,10 @@
       delTask: "Delete task", delConfirmTitle: "Delete this task?",
       delConfirm: function (x) { return "“" + x + "” will be deleted. It can't be brought back (except from a backup)."; },
       taskDeleted: "Task deleted",
-      authLead: "Sign in with your KPTM Google account.", authNote: "For authorised users of Jabatan JPPP only.",
-      authDenied: function (e) { return "The account " + e + " has no access to this planner. Sign in with another account, or ask the admin."; },
-      authFail: "Sign-in did not work. Please try again.", authOffline: "Sign-in needs the internet. Connect and reload the page.",
+      authLead: "Sign in with your username and password.", authNote: "For authorised users of Jabatan JPPP only.",
+      authUser: "Username", authPass: "Password", authShow: "Show", authHide: "Hide", authGo: "Sign in",
+      authEmpty: "Enter your username and password.", authBad: "Wrong username or password.",
+      authFail: "Sign-in did not work on this browser. Please try another browser.",
       authExpired: "Your sign-in has expired. Please sign in again.", authWelcome: function (n) { return "Signed in as " + n; },
       mAccount: "Account", logout: "Sign out",
       clearDone: "Delete all", clearDoneAria: function (n) { return "Delete all " + n + " done tasks"; }, clearDoneTitle: "Delete all done tasks?",
@@ -397,9 +398,10 @@
       delTask: "Padam tugasan", delConfirmTitle: "Padam tugasan ini?",
       delConfirm: function (x) { return "“" + x + "” akan dipadam. Ia tidak boleh dikembalikan selepas ini (kecuali dari sandaran)."; },
       taskDeleted: "Tugasan dipadam",
-      authLead: "Log masuk dengan akaun Google KPTM anda.", authNote: "Hanya untuk pengguna yang dibenarkan, Jabatan JPPP.",
-      authDenied: function (e) { return "Akaun " + e + " tiada akses kepada planner ini. Log masuk dengan akaun lain, atau hubungi pentadbir."; },
-      authFail: "Log masuk tidak berjaya. Sila cuba lagi.", authOffline: "Log masuk perlukan internet. Sambung internet dan muat semula halaman.",
+      authLead: "Log masuk dengan username dan kata laluan anda.", authNote: "Hanya untuk pengguna yang dibenarkan, Jabatan JPPP.",
+      authUser: "Username", authPass: "Kata laluan", authShow: "Tunjuk", authHide: "Sorok", authGo: "Log masuk",
+      authEmpty: "Masukkan username dan kata laluan.", authBad: "Username atau kata laluan salah.",
+      authFail: "Log masuk tidak berfungsi dalam pelayar ini. Sila cuba pelayar lain.",
       authExpired: "Sesi log masuk telah tamat. Sila log masuk semula.", authWelcome: function (n) { return "Log masuk sebagai " + n; },
       mAccount: "Akaun", logout: "Log keluar",
       clearDone: "Padam semua", clearDoneAria: function (n) { return "Padam semua " + n + " tugasan yang siap"; }, clearDoneTitle: "Padam semua tugasan yang siap?",
@@ -3178,33 +3180,29 @@
      Start
      ================================================================ */
   /* ================================================================
-     Sign-in: only the allowed KPTM Google accounts may use the planner.
-     Google checks the password; the planner checks the account is on the list. The list holds SHA-256 hashes of
-     the emails, so no address is in this public code. The data itself never leaves each user's own browser.
-     GOOGLE_CLIENT_ID empty = no sign-in (the planner opens as before).
+     Sign-in: only four people may use the planner (own username and password, no Google needed).
+     Passwords are not stored anywhere: only a salted PBKDF2-SHA256 hash (210,000 rounds) of each one.
+     The session lasts 30 days on that device and works offline. The data itself never leaves each user's browser.
      ================================================================ */
-  var GOOGLE_CLIENT_ID = "";
-  var AUTH_ALLOW = [
-    "a91a98a9785f5d6c783e144067f1bbfd71f82e4051b56fc02b43a311e03559f3",
-    "f8aa9c0495df3639a350d841b5d22b97b231e8f323fa97e3852466bf772d0b55",
-    "63972b7988c5362cd3a422c05f2a77e5dac8e86d7d7bc293ee23a53e6684a840",
-    "b66a696b2d8b097fa77c8d101f424623f541ee72de37ebe7ce20932c42c1d54c"
+  var AUTH_USERS = [
+    { u: "hafizi", s: "631b4ef53eca8393ef6b258ac11e0fec", h: "2b5d267835ea6fa7a55df6448bbcaa49e881a8f5bccc9a916492c9938464bd68" },
+    { u: "sharifah", s: "2eeb5e20ba934e566f95ae5209a28652", h: "0d207da225ac05fa4e114524a720f70f263fa0d965745f19607e9b2f9564e409" },
+    { u: "iffah", s: "34b2993078114b4bfbf603f232f74d3d", h: "f5157d61fe40502473e3836eebd5e33d943c564cf5259933b9c24fff108b037c" },
+    { u: "afiqah", s: "dd38a4f08624ee0ca1778e7f2ea7685b", h: "8de35ca05aafef2c94652522639a46bbdbee081dd5c88247e98e7370e80af381" }
   ];
-  var AUTH_KEY = "eisenhower-planner:auth", AUTH_DAYS = 30, authUser = null, gisLoading = false;
-  function authOn() { return !!GOOGLE_CLIENT_ID; }
-  function b64urlJSON(x) {
-    x = String(x).replace(/-/g, "+").replace(/_/g, "/");
-    while (x.length % 4) x += "=";
-    return JSON.parse(decodeURIComponent(Array.prototype.map.call(atob(x), function (c) { return "%" + ("0" + c.charCodeAt(0).toString(16)).slice(-2); }).join("")));
-  }
-  function sha256hex(text) {
-    return crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)).then(function (buf) {
-      return Array.prototype.map.call(new Uint8Array(buf), function (b) { return ("0" + b.toString(16)).slice(-2); }).join("");
-    });
+  var AUTH_KEY = "eisenhower-planner:auth", AUTH_DAYS = 30, AUTH_ITER = 210000, authUser = null;
+  function authOn() { return AUTH_USERS.length > 0; }
+  function hexBytes(hx) { var a = new Uint8Array(hx.length / 2); for (var i = 0; i < a.length; i++) a[i] = parseInt(hx.substr(i * 2, 2), 16); return a; }
+  function bytesHex(buf) { return Array.prototype.map.call(new Uint8Array(buf), function (b) { return ("0" + b.toString(16)).slice(-2); }).join(""); }
+  function userRec(name) { var k = String(name || "").trim().toLowerCase(); return AUTH_USERS.filter(function (x) { return x.u === k; })[0] || null; }
+  function checkPassword(rec, pass) {
+    return crypto.subtle.importKey("raw", new TextEncoder().encode(pass), "PBKDF2", false, ["deriveBits"]).then(function (key) {
+      return crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: hexBytes(rec.s), iterations: AUTH_ITER }, key, 256);
+    }).then(function (bits) { return bytesHex(bits) === rec.h; });
   }
   function authSession() {
     var a = readJSON(AUTH_KEY, null);
-    return a && typeof a === "object" && AUTH_ALLOW.indexOf(a.h) >= 0 && a.exp > Date.now() ? a : null;
+    return a && typeof a === "object" && userRec(a.u) && a.exp > Date.now() ? a : null;
   }
   function setAuthErr(m) { $("authErr").textContent = m || ""; $("authErr").hidden = !m; }
   function lockApp(msg) {
@@ -3212,56 +3210,44 @@
     document.body.classList.add("locked");
     $("authGate").hidden = false;
     $("authGroup").hidden = true;
+    $("authP").value = "";
     setAuthErr(msg);
-    loadGis();
+    setTimeout(function () { ($("authU").value ? $("authP") : $("authU")).focus(); }, 0);
   }
   function unlockApp(a) {
     authUser = a;
     document.body.classList.remove("locked");
     $("authGate").hidden = true;
     $("authGroup").hidden = false;
-    $("authWho").textContent = a.e || "";
+    $("authWho").textContent = a.u;
   }
-  function loadGis() {
-    if (window.google && google.accounts && google.accounts.id) { renderGisButton(); return; }
-    if (gisLoading) return;
-    gisLoading = true;
-    var sc = document.createElement("script");
-    sc.src = "https://accounts.google.com/gsi/client";
-    sc.async = true;
-    sc.onload = function () { gisLoading = false; renderGisButton(); };
-    sc.onerror = function () { gisLoading = false; setAuthErr(T("authOffline")); };
-    document.head.appendChild(sc);
-  }
-  function renderGisButton() {
-    google.accounts.id.initialize({ client_id: GOOGLE_CLIENT_ID, callback: onCredential, auto_select: false, hd: "kptm.edu.my", context: "signin", ux_mode: "popup" });
-    var box = $("authBtn");
-    box.textContent = "";
-    google.accounts.id.renderButton(box, { theme: "outline", size: "large", shape: "pill", text: "signin_with", locale: lang === "en" ? "en" : "ms", width: 280 });
-  }
-  function onCredential(resp) {
-    var pl = null;
-    try { pl = b64urlJSON(String((resp && resp.credential) || "").split(".")[1] || ""); } catch (e) { pl = null; }
-    if (!pl || pl.aud !== GOOGLE_CLIENT_ID || !/^(https:\/\/)?accounts\.google\.com$/.test(pl.iss) || !pl.email_verified || !(pl.exp * 1000 > Date.now())) {
-      setAuthErr(T("authFail"));
-      return;
-    }
-    var email = String(pl.email || "").toLowerCase();
-    sha256hex(email).then(function (hx) {
-      if (AUTH_ALLOW.indexOf(hx) < 0) {
-        setAuthErr(T("authDenied", email));
-        try { google.accounts.id.disableAutoSelect(); } catch (e) {}
-        return;
-      }
-      var a = { h: hx, e: email, n: String(pl.name || "").slice(0, 80), exp: Date.now() + AUTH_DAYS * DAY };
+  $("authShow").addEventListener("click", function () {
+    var show = $("authP").type === "password";
+    $("authP").type = show ? "text" : "password";
+    $("authShow").setAttribute("aria-pressed", String(show));
+    $("authShow").textContent = T(show ? "authHide" : "authShow");
+  });
+  $("authForm").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var name = $("authU").value.trim(), pass = $("authP").value, rec = userRec(name);
+    if (!name || !pass) { setAuthErr(T("authEmpty")); (name ? $("authP") : $("authU")).focus(); return; }
+    if (!window.crypto || !crypto.subtle) { setAuthErr(T("authFail")); return; }
+    $("authGo").disabled = true;
+    setAuthErr("");
+    // An unknown username takes as long as a wrong password, and gets the same message
+    checkPassword(rec || AUTH_USERS[0], pass).then(function (good) {
+      $("authGo").disabled = false;
+      if (!rec || !good) { setAuthErr(T("authBad")); $("authP").value = ""; $("authP").focus(); return; }
+      var a = { u: rec.u, exp: Date.now() + AUTH_DAYS * DAY };
       writeJSON(AUTH_KEY, a);
       unlockApp(a);
-      announce(T("authWelcome", a.n || email));
-    }).catch(function () { setAuthErr(T("authFail")); });
-  }
+      $("authP").value = "";
+      announce(T("authWelcome", rec.u));
+      restoreFocus(null);
+    }).catch(function () { $("authGo").disabled = false; setAuthErr(T("authFail")); });
+  });
   $("logoutBtn").addEventListener("click", function () {
     try { localStorage.removeItem(AUTH_KEY); } catch (e) {}
-    try { if (window.google && google.accounts && google.accounts.id) google.accounts.id.disableAutoSelect(); } catch (e) {}
     lockApp("");
   });
 
