@@ -39,6 +39,7 @@
     clock: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
     chev: '<svg viewBox="0 0 24 24" aria-hidden="true" class="row-chev"><path d="M9 6l6 6-6 6"/></svg>',
     plus: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
+    x: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg>',
     door: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21h16M6 21V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v17"/><path d="M14 12h.01" stroke-width="3"/></svg>',
     print: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 9V3.5h10V9M7 17H4.5V10a1 1 0 0 1 1-1h13a1 1 0 0 1 1 1v7H17"/><rect x="7" y="14" width="10" height="6.5" rx="1"/></svg>',
     gear: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v2.5M12 19v2.5M4.5 4.5l1.8 1.8M17.7 17.7l1.8 1.8M2.5 12H5M19 12h2.5M4.5 19.5l1.8-1.8M17.7 6.3l1.8-1.8"/></svg>'
@@ -82,6 +83,11 @@
       fWho: "Who is the PIC?", fWhoSearch: "Search name, programme or role", fRecent: "Recent PICs",
       fAllStaff: function (n) { return "All department members (" + n + ")"; }, fMatches: function (n) { return n + (n === 1 ? " match" : " matches"); },
       fNoContacts: "No contacts yet. Add the staff list in More › Team contacts, or type a name.",
+      fPicked: function (n) { return "Chosen (" + n + ")"; }, fRemove: function (n) { return "Remove " + n; }, fAdd: function (n) { return "Add " + n; },
+      fSelectAll: function (n) { return "Choose all " + n; },
+      savedGroup: function (n) { return "Saved for " + n + " PICs. None of them know yet."; }, picSetN: function (n) { return n + " PICs set"; },
+      grpPill: function (n) { return "Group · " + n + " PICs"; }, grpTitle: function (n) { return "Same instruction to " + n + " PICs"; },
+      grpOpen: function (n) { return "Open " + n + "’s copy of this task"; },
       fUseName: function (n) { return "Use “" + n + "”"; }, fUseNameSub: "New name",
       fNotContact: "Not in contacts", fSaveContact: "Save as contact", fChange: "Change",
       fContactSaved: function (n) { return n + " saved to contacts. Add a WhatsApp no. later so messages can be sent."; },
@@ -330,6 +336,11 @@
       fWho: "Siapa PIC?", fWhoSearch: "Cari nama, program atau jawatan", fRecent: "PIC terkini",
       fAllStaff: function (n) { return "Semua ahli jabatan (" + n + ")"; }, fMatches: function (n) { return n + " padanan"; },
       fNoContacts: "Tiada kenalan lagi. Masukkan senarai staf di Lagi › Kenalan pasukan, atau taip nama.",
+      fPicked: function (n) { return "Dipilih (" + n + ")"; }, fRemove: function (n) { return "Buang " + n; }, fAdd: function (n) { return "Tambah " + n; },
+      fSelectAll: function (n) { return "Pilih semua " + n; },
+      savedGroup: function (n) { return "Disimpan untuk " + n + " PIC. Semuanya belum tahu."; }, picSetN: function (n) { return n + " PIC ditetapkan"; },
+      grpPill: function (n) { return "Kumpulan · " + n + " PIC"; }, grpTitle: function (n) { return "Arahan yang sama kepada " + n + " PIC"; },
+      grpOpen: function (n) { return "Buka tugasan " + n; },
       fUseName: function (n) { return "Guna “" + n + "”"; }, fUseNameSub: "Nama baharu",
       fNotContact: "Bukan dalam kenalan", fSaveContact: "Simpan sebagai kenalan", fChange: "Tukar",
       fContactSaved: function (n) { return n + " disimpan dalam kenalan. Tambah no. WhatsApp kemudian supaya mesej boleh dihantar."; },
@@ -640,6 +651,7 @@
     if (n.done && !n.doneAt) n.doneAt = n.created;
     if (n.done && !n.doneQ) n.doneQ = n.q;
     if (!n.done) { n.doneAt = null; n.doneQ = null; }
+    if (typeof t.grp === "string" && /^[A-Za-z0-9_-]{4,40}$/.test(t.grp)) n.grp = t.grp;   // one instruction to several PICs
     if (num(t.archivedAt)) n.archivedAt = t.archivedAt;
     if (t.dropped === true) n.dropped = true;
     return n;
@@ -1072,6 +1084,8 @@
     else if (t.date && st !== "done" && daysUntil(t.date) <= 1) pills.push(pill("amber", daysUntil(t.date) === 0 ? T("pillToday") : T("pillTomorrow")));
     if (needsHelp(t) && st !== "done") pills.push(pill("amber", T("needHelp"), ICONS.help));
     if (st === "knows" && t.ackVia === "link") pills.push(pill("green", T("ackByLink"), ICONS.check));
+    var gn = groupOf(t).length;
+    if (gn > 1) pills.push(pill("grey", T("grpPill", gn), ICONS.person));
     if (inPic) pills.push(st === "unsent" ? pill("grey", T("gUnsent")) : st === "waiting" ? pill("amber", T("gWaiting")) :
       st === "knows" ? pill("green", T("knows"), ICONS.check) : pill("green", T("gDone"), ICONS.check));
     var label = t.text + ", " + (t.who || T("noPic")) + (late ? ", " + T("lateN", lateDays(t)).toLowerCase() : "") + (st === "done" ? ", " + T("gDone").toLowerCase() : "");
@@ -1173,75 +1187,116 @@
     });
     return out;
   }
+  // PIC picker: one or more people. Every department member is listed (scrollable); typing filters by name, programme
+  // or role, and "Pilih semua" takes every match (e.g. a whole programme). A task given to several people is saved as
+  // one task per PIC sharing a "grp" id, so each PIC is still told, confirms and finishes separately.
   function makePicker(root, onPick) {
-    var state = { who: "" }, search;
-    function pick(name) { state.who = name; draw(); if (onPick) onPick(name); }
+    var state = { list: [] }, search = null, q = "";
+    function has(n) { var k = String(n).toLowerCase(); return state.list.some(function (x) { return x.toLowerCase() === k; }); }
+    function canon(n) { var c = contactFor(n); return c ? c.name : n; }
+    function changed() { draw(); if (onPick) onPick(state.list.slice()); }
+    function toggle(n) {
+      n = canon(n);
+      if (has(n)) state.list = state.list.filter(function (x) { return x.toLowerCase() !== n.toLowerCase(); });
+      else if (state.list.length < 60) state.list.push(n);
+      changed();
+    }
+    function addMany(names) {
+      names.forEach(function (n) { n = canon(n); if (!has(n) && state.list.length < 60) state.list.push(n); });
+      changed();
+    }
     function draw() {
       var a = document.activeElement, keepK = a && root.contains(a) ? a.getAttribute("data-k") : null;
+      var caret = a && a === search ? search.selectionStart : null;
+      var old = root.querySelector(".results-all"), scroll = old ? old.scrollTop : 0;
       root.textContent = "";
-      if (state.who) {
-        var c = contactFor(state.who), pills = [];
-        if (!c) pills.push(pill("amber", T("fNotContact")));
-        else if (!c.phone) pills.push(pill("amber", T("noPhone")));
-        root.appendChild(h("div", { class: "picked" }, [
-          h("span", { class: "headline-ico ico-grey small", html: ICONS.person }),
-          h("strong", { text: c ? c.name : state.who }),
-          h("span", { class: "picked-pills" }, pills),
-          !c ? h("button", { class: "btn btn-quiet btn-sm", type: "button", "data-k": "pk-save", text: T("fSaveContact"), onclick: function () {
-            contacts = cleanContacts(contacts.concat([{ name: state.who }]));
-            saveContacts();
-            toast(T("fContactSaved", state.who));
-            draw();
-          } }) : null,
-          h("button", { class: "btn btn-quiet btn-sm", type: "button", "data-k": "pk-change", text: T("fChange"), "aria-label": T("fChange") + ": " + state.who,
-            onclick: function () { state.who = ""; draw(); if (onPick) onPick(""); search.focus(); } })
-        ]));
-      } else {
-        var recent = recentPics();
-        if (recent.length) root.appendChild(h("div", { class: "chips", role: "group", "aria-label": T("fRecent") }, recent.map(function (n) {
-          return h("button", { class: "chip", type: "button", "data-k": "pk-r-" + n, text: n, onclick: function () { pick(n); } });
+      // 1. Chosen people; tap to remove
+      if (state.list.length) {
+        root.appendChild(h("p", { class: "results-label picked-label", text: T("fPicked", state.list.length) }));
+        root.appendChild(h("div", { class: "chips picked-chips", role: "group", "aria-label": T("fPicked", state.list.length) }, state.list.map(function (n) {
+          return h("button", { class: "chip", type: "button", "aria-pressed": "true", "data-k": "pk-x-" + n, "aria-label": T("fRemove", n),
+            html: escapeHtml(n) + (contactFor(n) ? "" : " · " + escapeHtml(T("fNotContact"))) + ICONS.x, onclick: function () { toggle(n); } });
         })));
-        search = h("input", { class: "input", type: "search", autocomplete: "off", "data-k": "pk-search", placeholder: T("fWhoSearch"), "aria-label": T("fWhoSearch") });
-        // Every department member is listed (scrollable); typing filters by name, programme or role
-        var label = h("p", { class: "results-label", "aria-live": "polite" });
-        var results = h("ul", { class: "results results-all", "aria-label": T("fWho") });
-        function drawResults() {
-          var q = search.value.trim(), ql = q.toLowerCase();
-          results.textContent = "";
-          var hits = contacts.filter(function (c) {
-            return !ql || [c.name, c.prog, c.role].some(function (v) { return String(v || "").toLowerCase().indexOf(ql) >= 0; });
-          }).sort(function (a, b) { return a.name.localeCompare(b.name); });
-          label.textContent = !contacts.length ? T("fNoContacts") : q ? T("fMatches", hits.length) : T("fAllStaff", contacts.length);
-          results.hidden = !hits.length && !q;
-          hits.forEach(function (c) {
-            results.appendChild(h("li", null, [h("button", { type: "button", onclick: function () { pick(c.name); } }, [
-              h("span", { text: c.name }), h("small", { text: [c.role, c.prog].filter(Boolean).join(" · ") || (c.phone ? "" : T("noPhone")) })
-            ])]));
-          });
-          if (q && !hits.some(function (c) { return c.name.toLowerCase() === ql; })) {
-            results.appendChild(h("li", null, [h("button", { type: "button", onclick: function () { pick(q.slice(0, 60)); } }, [
-              h("span", { text: T("fUseName", q.slice(0, 60)) }), h("small", { text: T("fUseNameSub") })
-            ])]));
-          }
-        }
-        search.addEventListener("input", drawResults);
-        search.addEventListener("keydown", function (e) {
-          if (e.key === "Enter") { e.preventDefault(); if (!search.value.trim()) return; var b = results.querySelector("button"); if (b) b.click(); }
+        // A typed name that is not a contact yet: offer to save it, so it can be found (and messaged) next time
+        state.list.filter(function (n) { return !contactFor(n); }).forEach(function (n, i) {
+          root.appendChild(h("div", { class: "picked" }, [
+            h("span", { class: "headline-ico ico-grey small", html: ICONS.person }),
+            h("strong", { text: n }),
+            h("span", { class: "picked-pills" }, [pill("amber", T("fNotContact"))]),
+            h("button", { class: "btn btn-quiet btn-sm", type: "button", "data-k": "pk-save" + (i ? "-" + i : ""), text: T("fSaveContact"), onclick: function () {
+              contacts = cleanContacts(contacts.concat([{ name: n }]));
+              saveContacts();
+              toast(T("fContactSaved", n));
+              draw();
+            } })
+          ]));
         });
-        root.appendChild(search);
-        root.appendChild(label);
-        root.appendChild(results);
-        drawResults();
       }
-      if (keepK) { var el = root.querySelector('[data-k="' + cssEscape(keepK) + '"]'); if (el) el.focus(); }
+      // 2. Recent PICs (department members only)
+      var recent = recentPics().filter(function (n) { return !has(n); });
+      if (recent.length) root.appendChild(h("div", { class: "chips", role: "group", "aria-label": T("fRecent") }, recent.map(function (n) {
+        return h("button", { class: "chip", type: "button", "data-k": "pk-r-" + n, "aria-label": T("fAdd", n), html: ICONS.plus + escapeHtml(n), onclick: function () { toggle(n); } });
+      })));
+      // 3. Search and the whole department
+      search = h("input", { class: "input", type: "search", autocomplete: "off", "data-k": "pk-search", placeholder: T("fWhoSearch"), "aria-label": T("fWhoSearch") });
+      search.value = q;
+      var label = h("p", { class: "results-label", "aria-live": "polite" });
+      var tools = h("div", { class: "results-tools" });
+      var results = h("ul", { class: "results results-all", "aria-label": T("fWho") });
+      function drawResults() {
+        q = search.value;
+        var qt = q.trim(), ql = qt.toLowerCase(), keep = results.scrollTop;
+        results.textContent = ""; tools.textContent = "";
+        var hits = contacts.filter(function (c) {
+          return !ql || [c.name, c.prog, c.role].some(function (v) { return String(v || "").toLowerCase().indexOf(ql) >= 0; });
+        }).sort(function (x, y) { return x.name.localeCompare(y.name); });
+        label.textContent = !contacts.length ? T("fNoContacts") : qt ? T("fMatches", hits.length) : T("fAllStaff", contacts.length);
+        var notYet = hits.filter(function (c) { return !has(c.name); });
+        if (qt && notYet.length > 1) tools.appendChild(h("button", { class: "btn btn-sm", type: "button", "data-k": "pk-all", html: ICONS.plus + "<span>" + escapeHtml(T("fSelectAll", notYet.length)) + "</span>",
+          onclick: function () { addMany(notYet.map(function (c) { return c.name; })); } }));
+        tools.hidden = !tools.childNodes.length;
+        hits.forEach(function (c) {
+          var on = has(c.name);
+          results.appendChild(h("li", null, [h("button", { type: "button", "aria-pressed": String(on), "data-k": "pk-c-" + c.name, onclick: function () { toggle(c.name); } }, [
+            h("span", { class: "pk-name" }, [h("span", { class: "pk-tick", html: on ? ICONS.check : "" }), document.createTextNode(c.name)]),
+            h("small", { text: [c.role, c.prog].filter(Boolean).join(" · ") || (c.phone ? "" : T("noPhone")) })
+          ])]));
+        });
+        if (qt && !hits.some(function (c) { return c.name.toLowerCase() === ql; }) && !has(qt)) {
+          results.appendChild(h("li", null, [h("button", { type: "button", "data-k": "pk-new", onclick: function () { q = ""; toggle(qt.slice(0, 60)); } }, [
+            h("span", { text: T("fUseName", qt.slice(0, 60)) }), h("small", { text: T("fUseNameSub") })
+          ])]));
+        }
+        results.hidden = !results.childNodes.length;
+        results.scrollTop = keep;
+      }
+      search.addEventListener("input", function () { results.scrollTop = 0; drawResults(); });
+      search.addEventListener("keydown", function (e) {
+        if (e.key === "Enter") { e.preventDefault(); if (!search.value.trim()) return; var bt = results.querySelector("button"); if (bt) bt.click(); }
+      });
+      root.appendChild(search);
+      root.appendChild(label);
+      root.appendChild(tools);
+      root.appendChild(results);
+      drawResults();
+      results.scrollTop = scroll;
+      if (keepK) {
+        var el = root.querySelector('[data-k="' + cssEscape(keepK) + '"]');
+        if (el) { el.focus({ preventScroll: true }); if (el === search && caret != null) try { search.setSelectionRange(caret, caret); } catch (x) {} }
+      }
     }
     draw();
     return {
-      get: function () { return state.who; },
-      set: function (n) { state.who = n || ""; draw(); },
+      get: function () { return state.list.slice(); },
+      set: function (v) { state.list = Array.isArray(v) ? v.slice() : v ? [v] : []; q = ""; draw(); },
       focus: function () { var el = root.querySelector("input, button"); if (el) el.focus(); },
       redraw: draw
     };
+  }
+  function groupOf(t) { return t && t.grp ? tasks.concat(archive).filter(function (x) { return x.grp === t.grp; }) : []; }
+  function stagePill(st) {
+    return st === "unsent" ? pill("grey", T("gUnsent")) : st === "waiting" ? pill("amber", T("gWaiting")) :
+      st === "knows" ? pill("green", T("knows"), ICONS.check) : st === "done" ? pill("green", T("gDone"), ICONS.check) : pill("amber", T("noPic"));
   }
 
   /* ================================================================
@@ -1299,23 +1354,27 @@
     openSheet("dlgAdd", opener, $("fWhat"));
   }
   function saveAdd(more) {
-    var text = $("fWhat").value.trim().slice(0, 200), who = addPicker.get(), ok = true;
-    $("errWhat").hidden = !!text; $("errWho").hidden = !!who;
+    var text = $("fWhat").value.trim().slice(0, 200), names = addPicker.get(), ok = true;
+    $("errWhat").hidden = !!text; $("errWho").hidden = names.length > 0;
     if (!text) { $("fWhat").setAttribute("aria-invalid", "true"); ok = false; }
-    if (!ok || !who) {
+    if (!ok || !names.length) {
       if (!text) $("fWhat").focus(); else addPicker.focus();
       announce(!text ? T("errWhat") : T("errWho"));
       return;
     }
-    var c = contactFor(who);
-    var t = normalize({ id: uid(), text: text, q: "delegate", who: c ? c.name : who, date: whenDate(addState.when), created: Date.now() });
-    tasks.push(t);
+    var gid = names.length > 1 ? "g" + uid() : "", now = Date.now();
+    var made = names.map(function (n) {
+      var t1 = normalize({ id: uid(), text: text, q: "delegate", who: n, date: whenDate(addState.when), created: now, grp: gid || undefined });
+      tasks.push(t1);
+      return t1;
+    });
+    var t = made[0];
     save();
     renderAll();
     if (more) {
       var keep = addState.when, keepDate = $("fDate").value;
       $("fWhat").value = "";
-      addPicker.set("");
+      addPicker.set([]);
       addState = { when: keep, touched: true };
       $("fDate").value = keepDate;
       renderWhen();
@@ -1325,8 +1384,13 @@
     } else {
       var ret = closeSheet("dlgAdd", true);
       restoreFocus(ret);
-      toast(T("savedUnsent", firstName(t.who)), T("sendNow"), function () { openTask(t.id, ret); });
-      announce(T("savedUnsent", firstName(t.who)));
+      if (made.length > 1) {
+        toast(T("savedGroup", made.length), T("sendNow"), function () { openSendAll(ret); });
+        announce(T("savedGroup", made.length));
+      } else {
+        toast(T("savedUnsent", firstName(t.who)), T("sendNow"), function () { openTask(t.id, ret); });
+        announce(T("savedUnsent", firstName(t.who)));
+      }
     }
   }
   $("saveAdd").addEventListener("click", function () { saveAdd(false); });
@@ -1344,14 +1408,18 @@
     openSheet("dlgPick", opener);
   }
   $("pickSave").addEventListener("click", function () {
-    var who = pickPicker.get();
-    if (!who) { $("errPick").hidden = false; pickPicker.focus(); announce(T("errWho")); return; }
-    var c = contactFor(who);
-    pickTask.who = c ? c.name : who;
+    var names = pickPicker.get();
+    if (!names.length) { $("errPick").hidden = false; pickPicker.focus(); announce(T("errWho")); return; }
+    var t = pickTask, gid = names.length > 1 ? (t.grp || "g" + uid()) : (t.grp || "");
+    t.who = names[0];
+    if (gid) t.grp = gid;
+    names.slice(1).forEach(function (n) {
+      tasks.push(normalize({ id: uid(), text: t.text, q: t.q, who: n, date: t.date, src: t.src, created: Date.now(), grp: gid }));
+    });
     save();
-    var t = pickTask, ret = closeSheet("dlgPick", true);
+    var ret = closeSheet("dlgPick", true);
     renderAll(); refreshOpenSheets();
-    toast(T("picSet", t.who));
+    toast(names.length > 1 ? T("picSetN", names.length) : T("picSet", t.who));
     if ($("dlgTask").open) $("taskTitle").focus(); else openTask(t.id, ret);
   });
 
@@ -1410,6 +1478,21 @@
       h("dt", { text: "PIC" }), h("dd", null, picCell),
       h("dt", null, [h("label", { for: "dDue", text: T("dueLabel") })]), h("dd", null, [due])
     ]));
+    var mates = groupOf(t).filter(function (x) { return x !== t; });
+    if (mates.length) {
+      var cnt = {}, order = ["unsent", "waiting", "knows", "done", "nopic"], lab = { unsent: "gUnsent", waiting: "gWaiting", knows: "knows", done: "gDone", nopic: "noPic" };
+      mates.concat([t]).forEach(function (x) { var k = stage(x); cnt[k] = (cnt[k] || 0) + 1; });
+      var sum = order.filter(function (k) { return cnt[k]; }).map(function (k) { return cnt[k] + " " + T(lab[k]).toLowerCase(); }).join(" · ");
+      var det = h("details", { class: "grp-box" }, [
+      h("summary", { "data-k": "t-grp" }, [h("strong", { id: "grpTitle", text: T("grpTitle", mates.length + 1) }), h("span", { class: "muted d-block", text: sum })]),
+      h("ul", { class: "grp-list" }, mates.map(function (x) {
+        return h("li", null, [h("button", { class: "linkish", type: "button", "data-k": "t-grp-" + x.id, text: x.who, "aria-label": T("grpOpen", x.who),
+          onclick: function () { renderTask(x); $("taskTitle").focus(); } }), stagePill(stage(x))]);
+      }))
+      ]);
+      if (mates.length < 6) det.open = true;
+      body.appendChild(det);
+    }
 
     // Stepper
     var steps = [{ done: true, title: T("stepRecorded"), sub: whenText(t.created) }];
