@@ -1,6 +1,6 @@
 /* Offline support: serve the app from cache, refresh the cache in the background.
    Change CACHE (e.g. planner-v12) whenever you upload new files, so phones get the update. */
-const CACHE = "planner-v13";
+const CACHE = "planner-v14";
 const SHELL = [
   "./", "./index.html", "./style.css", "./app.js", "./manifest.json",
   "./icon.svg", "./icon-192.png", "./icon-180.png",

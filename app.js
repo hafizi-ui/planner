@@ -79,7 +79,9 @@
       meetingsTitle: "Meeting tasks", newTask: "New task",
       close: "Close", cancel: "Cancel", undo: "Undo", save: "Save", del: "Delete", optional: "(optional)",
       fWhat: "What is the task?", fWhatPh: "e.g. Prepare the MQS audit report",
-      fWho: "Who is the PIC?", fWhoSearch: "Search contacts", fRecent: "Recent PICs",
+      fWho: "Who is the PIC?", fWhoSearch: "Search name, programme or role", fRecent: "Recent PICs",
+      fAllStaff: function (n) { return "All department members (" + n + ")"; }, fMatches: function (n) { return n + (n === 1 ? " match" : " matches"); },
+      fNoContacts: "No contacts yet. Add the staff list in More › Team contacts, or type a name.",
       fUseName: function (n) { return "Use “" + n + "”"; }, fUseNameSub: "New name",
       fNotContact: "Not in contacts", fSaveContact: "Save as contact", fChange: "Change",
       fContactSaved: function (n) { return n + " saved to contacts. Add a WhatsApp no. later so messages can be sent."; },
@@ -325,7 +327,9 @@
       meetingsTitle: "Tugasan mesyuarat", newTask: "Tugasan baharu",
       close: "Tutup", cancel: "Batal", undo: "Batal", save: "Simpan", del: "Padam", optional: "(pilihan)",
       fWhat: "Apa tugasannya?", fWhatPh: "cth. Sediakan laporan audit MQS",
-      fWho: "Siapa PIC?", fWhoSearch: "Cari nama dalam kenalan", fRecent: "PIC terkini",
+      fWho: "Siapa PIC?", fWhoSearch: "Cari nama, program atau jawatan", fRecent: "PIC terkini",
+      fAllStaff: function (n) { return "Semua ahli jabatan (" + n + ")"; }, fMatches: function (n) { return n + " padanan"; },
+      fNoContacts: "Tiada kenalan lagi. Masukkan senarai staf di Lagi › Kenalan pasukan, atau taip nama.",
       fUseName: function (n) { return "Guna “" + n + "”"; }, fUseNameSub: "Nama baharu",
       fNotContact: "Bukan dalam kenalan", fSaveContact: "Simpan sebagai kenalan", fChange: "Tukar",
       fContactSaved: function (n) { return n + " disimpan dalam kenalan. Tambah no. WhatsApp kemudian supaya mesej boleh dihantar."; },
@@ -1164,6 +1168,7 @@
     var seen = Object.create(null), out = [];
     tasks.concat(archive).filter(function (t) { return t.who; }).sort(function (a, b) { return b.created - a.created; }).forEach(function (t) {
       var c = contactFor(t.who), n = c ? c.name : t.who, k = n.toLowerCase();
+      if (!c && contacts.length) return;   // old or example names that are not department members
       if (!seen[k] && out.length < 3) { seen[k] = true; out.push(n); }
     });
     return out;
@@ -1197,20 +1202,23 @@
           return h("button", { class: "chip", type: "button", "data-k": "pk-r-" + n, text: n, onclick: function () { pick(n); } });
         })));
         search = h("input", { class: "input", type: "search", autocomplete: "off", "data-k": "pk-search", placeholder: T("fWhoSearch"), "aria-label": T("fWhoSearch") });
-        var results = h("ul", { class: "results", hidden: true });
+        // Every department member is listed (scrollable); typing filters by name, programme or role
+        var label = h("p", { class: "results-label", "aria-live": "polite" });
+        var results = h("ul", { class: "results results-all", "aria-label": T("fWho") });
         function drawResults() {
           var q = search.value.trim(), ql = q.toLowerCase();
           results.textContent = "";
-          results.hidden = !q;
-          if (!q) return;
-          var hits = contacts.filter(function (c) { return c.name.toLowerCase().indexOf(ql) >= 0; })
-            .sort(function (a, b) { return a.name.localeCompare(b.name); }).slice(0, 6);
+          var hits = contacts.filter(function (c) {
+            return !ql || [c.name, c.prog, c.role].some(function (v) { return String(v || "").toLowerCase().indexOf(ql) >= 0; });
+          }).sort(function (a, b) { return a.name.localeCompare(b.name); });
+          label.textContent = !contacts.length ? T("fNoContacts") : q ? T("fMatches", hits.length) : T("fAllStaff", contacts.length);
+          results.hidden = !hits.length && !q;
           hits.forEach(function (c) {
             results.appendChild(h("li", null, [h("button", { type: "button", onclick: function () { pick(c.name); } }, [
               h("span", { text: c.name }), h("small", { text: [c.role, c.prog].filter(Boolean).join(" · ") || (c.phone ? "" : T("noPhone")) })
             ])]));
           });
-          if (!hits.some(function (c) { return c.name.toLowerCase() === ql; })) {
+          if (q && !hits.some(function (c) { return c.name.toLowerCase() === ql; })) {
             results.appendChild(h("li", null, [h("button", { type: "button", onclick: function () { pick(q.slice(0, 60)); } }, [
               h("span", { text: T("fUseName", q.slice(0, 60)) }), h("small", { text: T("fUseNameSub") })
             ])]));
@@ -1218,10 +1226,12 @@
         }
         search.addEventListener("input", drawResults);
         search.addEventListener("keydown", function (e) {
-          if (e.key === "Enter") { e.preventDefault(); var b = results.querySelector("button"); if (b) b.click(); }
+          if (e.key === "Enter") { e.preventDefault(); if (!search.value.trim()) return; var b = results.querySelector("button"); if (b) b.click(); }
         });
         root.appendChild(search);
+        root.appendChild(label);
         root.appendChild(results);
+        drawResults();
       }
       if (keepK) { var el = root.querySelector('[data-k="' + cssEscape(keepK) + '"]'); if (el) el.focus(); }
     }
