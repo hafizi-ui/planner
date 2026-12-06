@@ -24,7 +24,7 @@
 
   <link rel="preload" href="fonts/bricolage-grotesque.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fonts/plus-jakarta-sans.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="style.css?v=22">
+  <link rel="stylesheet" href="style.css?v=23">
 </head>
 <body>
   <a class="skip" href="#main" data-i18n="skip">Skip to content</a>
@@ -84,6 +84,7 @@
         </button>
       </header>
       <div class="headline" id="headline" aria-live="polite"></div>
+      <div class="sync-line" id="syncLine" hidden></div>
       <div class="notice" id="lmoBanner" hidden>
         <span class="headline-ico ico-amber" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 21h16M6 21V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v17"/><path d="M14 12h.01" stroke-width="3"/></svg></span>
         <div class="notice-text"><p class="notice-title" id="lmoTitle"></p><p class="notice-sub" id="lmoText"></p></div>
@@ -308,7 +309,7 @@
   <!-- Filled only while printing the Last Man Out roster or checklist -->
   <div id="printArea"></div>
 
-  <script src="app.js?v=22"></script>
+  <script src="app.js?v=23"></script>
   <script>if("serviceWorker" in navigator&&location.protocol!=="file:"){addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){});});}</script>
 </body>
 </html>

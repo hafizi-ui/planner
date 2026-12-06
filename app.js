@@ -1,6 +1,7 @@
 /* JPPP Smart Planner: after a meeting, record each action, tell the PIC in one tap and see who knows;
    and run the Last Man Out (MQS) rota. Plain JavaScript, no dependencies.
-   Data stays in this browser (localStorage). */
+   Data is kept in this browser (localStorage); with the Sheet key set, the meeting tasks are shared with the other
+   planner accounts through the department's Google Sheet (see "Shared list" below). */
 (function () {
   "use strict";
 
@@ -42,6 +43,7 @@
     x: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg>',
     door: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21h16M6 21V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v17"/><path d="M14 12h.01" stroke-width="3"/></svg>',
     print: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 9V3.5h10V9M7 17H4.5V10a1 1 0 0 1 1-1h13a1 1 0 0 1 1 1v7H17"/><rect x="7" y="14" width="10" height="6.5" rx="1"/></svg>',
+    refresh: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>',
     gear: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v2.5M12 19v2.5M4.5 4.5l1.8 1.8M17.7 17.7l1.8 1.8M2.5 12H5M19 12h2.5M4.5 19.5l1.8-1.8M17.7 6.3l1.8-1.8"/></svg>'
   };
 
@@ -244,7 +246,12 @@
       fbPic: "PIC", fbDone: "Done", fbNote: "Feedback", fbNoNote: "(no note from the PIC)", fbOther: "Other tasks",
       picDoneToast: function (n) { return n === 1 ? "1 task reported done by its PIC." : n + " tasks reported done by their PICs."; },
       mSiap: "Siap links for PICs",
-      siapIntro: "Your messages carry a personal link: the PIC reports the task done with a short note, and it is marked done here. The PIC gets an email reminder one day before the due date; if it is still not done after it, the Head of Department is told. Needs the Google Sheet script (see the Guide).",
+      syncLocal: "Tasks are kept on this device only. Connect the Sheet key below to share them with the other accounts.",
+      syncSetup: "Set up sharing", syncBusy: "Updating…", syncAt: function (w) { return "Updated: " + w; }, syncNever: "Not updated yet",
+      syncNow: "Check now", syncDone: "The list is up to date.",
+      syncIn: function (n) { return n === 1 ? "1 task updated from another account." : n + " tasks updated from other accounts."; },
+      remoteDeleted: "This task was deleted from another account.",
+      siapIntro: "All four accounts share one task list through this Sheet. Your messages carry a personal link: the PIC reports the task done with a short note, and it is marked done here. The PIC gets an email reminder one day before the due date; if it is still not done after it, the Head of Department is told. Needs the Google Sheet script (see the Guide).",
       siapOnSub: function (w) { return "On · " + w; }, siapOffSub: "Off", siapNever: "not synced yet", siapLast: function (w) { return "synced " + w; },
       siapUrl: "Web app URL", siapKey: "Key", siapKeyHint: "In the Google Sheet: Last Man Out › Kunci planner (Tugasan).",
       siapSave: "Save and test", siapChecking: "Checking the connection…", siapNow: "Sync now", siapOffBtn: "Turn off", siapEdit: "Settings",
@@ -534,7 +541,12 @@
       fbPic: "PIC", fbDone: "Siap", fbNote: "Maklum balas", fbNoNote: "(tiada catatan PIC)", fbOther: "Tugasan lain",
       picDoneToast: function (n) { return n + " tugasan dilaporkan siap oleh PIC."; },
       mSiap: "Pautan Siap PIC",
-      siapIntro: "Mesej kepada PIC disertakan pautan peribadi: PIC lapor siap dengan catatan ringkas, dan tugasan ditanda siap di sini. PIC menerima peringatan emel sehari sebelum tarikh akhir; jika masih belum siap selepasnya, Ketua Jabatan dimaklumkan. Perlu skrip Google Sheet (lihat Panduan).",
+      syncLocal: "Tugasan disimpan dalam peranti ini sahaja. Sambungkan kunci Sheet di bawah untuk kongsi dengan akaun lain.",
+      syncSetup: "Sediakan perkongsian", syncBusy: "Sedang kemas kini…", syncAt: function (w) { return "Dikemas kini: " + w; }, syncNever: "Belum dikemas kini",
+      syncNow: "Semak sekarang", syncDone: "Senarai sudah dikemas kini.",
+      syncIn: function (n) { return n === 1 ? "1 tugasan dikemas kini daripada akaun lain." : n + " tugasan dikemas kini daripada akaun lain."; },
+      remoteDeleted: "Tugasan ini telah dipadam daripada akaun lain.",
+      siapIntro: "Keempat-empat akaun berkongsi satu senarai tugasan melalui Sheet ini. Mesej kepada PIC disertakan pautan peribadi: PIC lapor siap dengan catatan ringkas, dan tugasan ditanda siap di sini. PIC menerima peringatan emel sehari sebelum tarikh akhir; jika masih belum siap selepasnya, Ketua Jabatan dimaklumkan. Perlu skrip Google Sheet (lihat Panduan).",
       siapOnSub: function (w) { return "Aktif · " + w; }, siapOffSub: "Belum aktif", siapNever: "belum disegerak", siapLast: function (w) { return "disegerak " + w; },
       siapUrl: "URL web app", siapKey: "Kunci", siapKeyHint: "Dalam Google Sheet: Last Man Out › Kunci planner (Tugasan).",
       siapSave: "Simpan dan uji", siapChecking: "Menyemak sambungan…", siapNow: "Segerak sekarang", siapOffBtn: "Matikan", siapEdit: "Tetapan",
@@ -736,6 +748,7 @@
     if (n.done && t.doneBy === "pic") n.doneBy = "pic";
     if (num(t.archivedAt)) n.archivedAt = t.archivedAt;
     if (t.dropped === true) n.dropped = true;
+    if (num(t.mod)) n.mod = t.mod;   // when it last changed (shared list: the newest change wins)
     return n;
   }
   function cleanList(arr, seen) {
@@ -920,12 +933,14 @@
     var cutoff = Date.now() - ARCHIVE_DAYS * DAY;
     archive = archive.filter(function (a) { return (a.archivedAt || a.doneAt || a.created) > cutoff; });
   }
-  function save() {
+  // quiet: no sync afterwards (the sync itself saves)
+  function save(quiet) {
     pruneArchive();
     tasks.forEach(function (t) { t.q = legacyQ(t); if (t.done) t.doneQ = t.q; });
+    trackChanges();
     var ok = writeJSON(KEY, tasks) && writeJSON(ARCHIVE_KEY, archive);
     if (!ok) showToast(T("saveFail"), false);
-    siapSoon();
+    if (!quiet) siapSoon();
     return ok;
   }
   function saveMeta() { writeJSON(META_KEY, meta); }
@@ -1112,6 +1127,7 @@
   });
   function renderAll() {
     renderHome();
+    renderSyncLine();
     renderLmoBanner();
     renderKjBanner();
     if (view === "lmo") renderLmoTab();
@@ -3075,27 +3091,46 @@
      Lagi (More): contacts, backup, language, theme, install, guide
      ================================================================ */
   /* ================================================================
-     Siap links (Modul 1). Each message to a PIC carries {webUrl}?task={id}&k={code}: the PIC reports the task done
-     with a short note on the Google Sheet script's page (automation/LastManOut.gs, tab "Tugasan"). The script also
-     emails the PIC a reminder one day before the due date and tells the Head of Department when it is late.
-     The planner sends the tasks that went out with a link (POST, protected by the key from the Sheet menu) and
-     reads back what each PIC did. Nothing is sent while the key is empty.
+     Siap links (Modul 1) and the shared task list.
+     Each message to a PIC carries {webUrl}?task={id}&k={code}: the PIC reports the task done with a short note on the
+     Google Sheet script's page (automation/LastManOut.gs, tab "Tugasan"). The script also emails the PIC a reminder
+     one day before the due date and tells the Head of Department when it is late.
+     Shared list: with the key from the Sheet, every planner account sends the tasks it changed (each with its change
+     time, "mod") and the ones it deleted, and gets back what the other accounts changed since its last sync. The newest
+     change wins. The planner syncs every minute while it is open, and at once with "Semak sekarang".
+     Nothing is sent while the key is empty.
      ================================================================ */
   var TASK_ID_RE = /^[A-Za-z0-9_-]{1,64}$/, SIAP_KEY = "eisenhower-planner:siap";
-  var siapMeta = null, siapTimer = null, siapRun = null;
+  var SYNC_EVERY = 60000, SYNC_BATCH = 300;
+  var siapMeta = null, siapTimer = null, siapRun = null, siapBusy = false, applyingRemote = false;
   function siapOn() { return !!(rota && rota.webUrl && rota.taskKey); }
   function siapLink(t) {
     if (!siapOn() || !TASK_ID_RE.test(t.id)) return "";
     if (!CODE_RE.test(t.code || "")) { t.code = newCode(); save(); }
     return rota.webUrl + "?task=" + t.id + "&k=" + t.code;
   }
-  // { at: last good sync, err: last error code, ids: tasks sent last time, gone: ids still to cancel in the Sheet }
+  // v: 2 = shared list. at: last good sync. err: last error code. since: the Sheet's clock at the last sync.
+  // sent: { id: change time the Sheet has }. sig: { id: fingerprint of the task as last saved }.
+  // gone: [{ id, mod }] deletions still to send.
   function sm() {
     if (siapMeta) return siapMeta;
-    var m = readJSON(SIAP_KEY, {}), ok = function (x) { return typeof x === "string" && TASK_ID_RE.test(x); };
+    var m = readJSON(SIAP_KEY, {}), okId = function (x) { return typeof x === "string" && TASK_ID_RE.test(x); };
     m = m && typeof m === "object" ? m : {};
-    siapMeta = { at: num(m.at), err: typeof m.err === "string" ? m.err.slice(0, 20) : "",
-      ids: Array.isArray(m.ids) ? m.ids.filter(ok).slice(0, 1000) : [], gone: Array.isArray(m.gone) ? m.gone.filter(ok).slice(0, 500) : [] };
+    var v2 = m.v === 2, now = Date.now();
+    function map(o, good) {
+      var out = Object.create(null);
+      if (v2 && o && typeof o === "object") Object.keys(o).forEach(function (k) { if (okId(k) && good(o[k])) out[k] = o[k]; });
+      return out;
+    }
+    siapMeta = { v: 2, at: num(m.at), err: typeof m.err === "string" ? m.err.slice(0, 20) : "", since: v2 ? num(m.since) : 0,
+      sent: map(m.sent, function (x) { return num(x) > 0; }), sig: map(m.sig, function (x) { return typeof x === "string" && x.length < 24; }), gone: [] };
+    (Array.isArray(m.gone) ? m.gone : []).forEach(function (g) {
+      if (okId(g)) siapMeta.gone.push({ id: g, mod: now });
+      else if (g && okId(g.id) && num(g.mod)) siapMeta.gone.push({ id: g.id, mod: num(g.mod) });
+    });
+    // Earlier version: the tasks it had sent; any of them no longer here was deleted
+    if (!v2 && Array.isArray(m.ids)) m.ids.forEach(function (id) { if (okId(id) && !anyTask(id)) siapMeta.gone.push({ id: id, mod: now }); });
+    siapMeta.gone = siapMeta.gone.slice(-500);
     return siapMeta;
   }
   function saveSiapMeta() { writeJSON(SIAP_KEY, sm()); }
@@ -3105,24 +3140,52 @@
     for (var i = 0; i < archive.length; i++) if (archive[i].id === id) return archive[i];
     return null;
   }
-  function siapTasks() {
-    var cutoff = Date.now() - 60 * DAY;
-    return tasks.concat(archive).filter(function (t) {
-      return t.who && t.linkAt && !t.dropped && CODE_RE.test(t.code || "") && TASK_ID_RE.test(t.id) && (!t.done || (t.doneAt || 0) > cutoff);
-    }).slice(0, 500);
+  // The same task always gives the same text (keys sorted), without its change time
+  function stableJSON(v) {
+    if (Array.isArray(v)) return "[" + v.map(stableJSON).join(",") + "]";
+    if (v && typeof v === "object") {
+      return "{" + Object.keys(v).sort().filter(function (k) { return k !== "mod" && v[k] !== undefined; })
+        .map(function (k) { return JSON.stringify(k) + ":" + stableJSON(v[k]); }).join(",") + "}";
+    }
+    return JSON.stringify(v === undefined ? null : v);
+  }
+  function sigOf(t) {
+    var s = stableJSON(t), x = 0x811c9dc5;
+    for (var i = 0; i < s.length; i++) { x ^= s.charCodeAt(i); x = Math.imul(x, 16777619) >>> 0; }
+    return x.toString(36) + "." + s.length.toString(36);
+  }
+  // Called by save(): a task that differs from how it was last saved gets a new change time (mod), so it goes to the
+  // Sheet on the next sync; a task no longer here was deleted, and the deletion goes too. What came from the Sheet
+  // (applyingRemote) is only recorded, never sent back.
+  function trackChanges() {
+    var m = sm(), now = Date.now(), live = Object.create(null);
+    tasks.concat(archive).forEach(function (t) {
+      live[t.id] = true;
+      var s = sigOf(t);
+      if (m.sig[t.id] === s) return;
+      m.sig[t.id] = s;
+      if (!applyingRemote) t.mod = Math.max(now, (t.mod || 0) + 1);
+    });
+    Object.keys(m.sig).forEach(function (id) {
+      if (live[id]) return;
+      delete m.sig[id];
+      delete m.sent[id];
+      if (!applyingRemote && TASK_ID_RE.test(id)) m.gone.push({ id: id, mod: now });
+    });
+    if (m.gone.length > 500) m.gone = m.gone.slice(-500);
+    saveSiapMeta();
+  }
+  function dirtyTasks() {
+    var m = sm();
+    return tasks.concat(archive).filter(function (t) { return TASK_ID_RE.test(t.id) && (t.mod || 0) > (m.sent[t.id] || 0); });
   }
   function siapPayload() {
-    var list = siapTasks(), m = sm(), gone = m.gone.slice();
-    // sent before and now deleted (or let go): cancelled in the Sheet, so no reminder or alert goes out
-    m.ids.forEach(function (id) {
-      var t = anyTask(id);
-      if ((!t || t.dropped) && gone.indexOf(id) < 0) gone.push(id);
-    });
-    return { app: "jppp-tasks", v: 1, key: rota.taskKey, gone: gone.slice(0, 500),
+    var m = sm(), list = dirtyTasks().sort(function (a, b) { return (b.mod || 0) - (a.mod || 0); }).slice(0, SYNC_BATCH);
+    return { app: "jppp-tasks", v: 2, key: rota.taskKey, user: authUser ? authUser.u : "", since: m.since, gone: m.gone.slice(0, SYNC_BATCH),
       tasks: list.map(function (t) {
         var c = contactFor(t.who);
-        return { id: t.id, code: t.code, text: t.text, who: c ? c.name : t.who, email: c && c.email ? c.email : "", date: t.date,
-          src: t.src || "", grp: t.grp || "", notified: t.notifiedAt || 0, linked: t.linkAt || 0, done: !!t.done };
+        return { id: t.id, code: t.code || "", text: t.text, who: c ? c.name : t.who, email: c && c.email ? c.email : "", date: t.date,
+          src: t.src || "", grp: t.grp || "", notified: t.notifiedAt || 0, linked: t.linkAt || 0, done: !!t.done, mod: t.mod, data: t };
       }) };
   }
   function siapSoon(ms) {
@@ -3135,7 +3198,10 @@
     if (!siapOn() || !window.fetch) return Promise.resolve("off");
     if (siapRun) return siapRun.then(function () { return siapSync(); });
     clearTimeout(siapTimer);
+    save(true);   // gives every changed task its change time before it is sent
     var body = siapPayload(), m = sm();
+    siapBusy = true;
+    renderSyncLine();
     siapRun = fetch(rota.webUrl, { method: "POST", body: JSON.stringify(body), headers: { "Content-Type": "text/plain;charset=utf-8" },
       credentials: "omit", redirect: "follow", cache: "no-store" })
       .then(function (r) { if (!r.ok) throw new Error("net"); return r.text(); })
@@ -3143,19 +3209,90 @@
         var j = null;
         try { j = JSON.parse(txt); } catch (e) { throw new Error("old"); }
         if (!j || j.ok !== true || j.app !== "jppp-tasks") throw new Error(j && j.error === "key" ? "key" : j && j.error === "no-key" ? "nokey" : j && j.error === "busy" ? "net" : "old");
-        m.at = Date.now(); m.err = ""; m.ids = body.tasks.map(function (t) { return t.id; }); m.gone = [];
+        if (j.v !== 2 || !Array.isArray(j.rows)) {
+          // The Sheet still runs the earlier script: what the PICs did still comes back, the shared list does not
+          siapApply(j.tasks || {});
+          throw new Error("old");
+        }
+        m.at = Date.now(); m.err = "";
+        body.tasks.forEach(function (t) { if ((m.sent[t.id] || 0) < t.mod) m.sent[t.id] = t.mod; });
+        var sentGone = Object.create(null);
+        body.gone.forEach(function (g) { sentGone[g.id + "|" + g.mod] = true; });
+        m.gone = m.gone.filter(function (g) { return !sentGone[g.id + "|" + g.mod]; });
+        if (num(j.srv)) m.since = j.srv;
         saveSiapMeta();
+        var n = applyRows(j.rows);
         siapApply(j.tasks || {});
+        if (n) announce(T("syncIn", n));
+        if (dirtyTasks().length || m.gone.length) siapSoon(500);   // more than one batch: the rest go straight after
         return "ok";
       })
       .catch(function (e) {
         m.err = /^(key|nokey|old)$/.test(e && e.message) ? e.message : "net";
-        m.gone = body.gone;
         saveSiapMeta();
         return m.err;
       })
-      .then(function (res) { siapRun = null; if (view === "lagi") renderSiapBox(); return res; });
+      .then(function (res) { siapRun = null; siapBusy = false; renderSyncLine(); if (view === "lagi") renderSiapBox(); return res; });
     return siapRun;
+  }
+  // A row from before the shared list (columns only): an open task, so the other accounts see it too
+  function fromCols(r) {
+    var c = r.cols && typeof r.cols === "object" ? r.cols : null;
+    if (!c || typeof c.text !== "string" || !c.text.trim() || c.status !== "Belum siap") return null;
+    var linked = stampTs(c.linked), told = stampTs(c.notified);
+    return normalize({ id: r.id, text: c.text, who: String(c.who || ""), date: String(c.date || ""), src: String(c.src || ""), grp: c.grp, code: c.code,
+      q: "delegate", origin: "delegate", created: linked || told || Date.now(), notifiedAt: told || linked, linkAt: linked });
+  }
+  function placeTask(t) {
+    var toArch = !!(t.archivedAt || t.dropped), inT = tasks.indexOf(t) >= 0, inA = archive.indexOf(t) >= 0;
+    if (toArch && !inA) { if (inT) tasks = tasks.filter(function (x) { return x !== t; }); archive.push(t); }
+    if (!toArch && !inT) { if (inA) archive = archive.filter(function (x) { return x !== t; }); tasks.push(t); }
+  }
+  function typingInSheet() {
+    var a = document.activeElement;
+    return !!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.closest && a.closest("dialog[open]"));
+  }
+  // Rows from the Sheet: a newer change from another account replaces the task here (in the same object, so an open
+  // sheet keeps working); a deletion removes it. A task changed here since then wins and goes up next.
+  // Returns how many tasks changed.
+  function applyRows(rows) {
+    var m = sm(), n = 0, removed = [];
+    (rows || []).forEach(function (r) {
+      if (!r || typeof r !== "object" || typeof r.id !== "string" || !TASK_ID_RE.test(r.id)) return;
+      var id = r.id, mod = num(r.mod), t = anyTask(id), lmod = t ? t.mod || 0 : 0;
+      if (t && lmod > mod) return;
+      if (r.del === true) {
+        if (t) {
+          tasks = tasks.filter(function (x) { return x !== t; });
+          archive = archive.filter(function (x) { return x !== t; });
+          removed.push(t);
+          n++;
+        }
+        m.gone = m.gone.filter(function (g) { return g.id !== id; });
+        return;
+      }
+      if (t && lmod === mod) return;   // the same version (often our own change coming back)
+      var d = r.data ? normalize(r.data) : t ? null : fromCols(r);
+      if (!d) return;
+      d.id = id;
+      if (mod) d.mod = mod; else delete d.mod;
+      if (t) {
+        Object.keys(t).forEach(function (k) { delete t[k]; });
+        Object.keys(d).forEach(function (k) { t[k] = d[k]; });
+      } else t = d;
+      placeTask(t);
+      if (mod) m.sent[id] = mod;
+      n++;
+    });
+    if (!n) return 0;
+    applyingRemote = true;
+    try { save(true); } finally { applyingRemote = false; }
+    renderAll();
+    if ($("dlgTask").open && curTask && removed.indexOf(curTask) >= 0) {
+      restoreFocus(closeSheet("dlgTask", true));
+      toast(T("remoteDeleted"));
+    } else if (!typingInSheet()) refreshOpenSheets();
+    return n;
   }
   // What the PICs did (from the Sheet): done with a note, the automatic reminder, the alert to the KJ
   function siapApply(rep) {
@@ -3179,8 +3316,35 @@
       if (kj && t.kjAt !== kj) { t.kjAt = kj; changed = true; }
     });
     if (!changed) return;
-    save(); renderAll(); refreshOpenSheets();
+    applyingRemote = true;   // what the Sheet says: recorded here, not sent back
+    try { save(true); } finally { applyingRemote = false; }
+    renderAll(); refreshOpenSheets();
     if (newly) { toast(T("picDoneToast", newly)); announce(T("picDoneToast", newly)); }
+  }
+  // Under the headline: when the list was last updated, and "Semak sekarang"; or that the tasks are on this device only
+  function renderSyncLine() {
+    var el = $("syncLine");
+    if (!el) return;
+    var a = document.activeElement, keepK = a && el.contains(a) ? a.getAttribute("data-k") : null;
+    el.textContent = "";
+    el.hidden = authOn() && !authUser;
+    if (el.hidden) return;
+    if (!siapOn()) {
+      el.appendChild(h("p", { class: "sync-text", text: T("syncLocal") }));
+      el.appendChild(h("button", { class: "btn btn-quiet btn-sm", type: "button", "data-k": "sync-setup", text: T("syncSetup"), onclick: function () {
+        showView("lagi");
+        var f = $("siapUrl");
+        if (f) { f.scrollIntoView({ block: "center" }); f.focus(); }
+      } }));
+    } else {
+      var m = sm(), err = m.err ? siapErrText(m.err) : "";
+      el.appendChild(h("p", { class: "sync-text" + (err && !siapBusy ? " sync-err" : ""), role: "status",
+        text: siapBusy ? T("syncBusy") : err ? err : m.at ? T("syncAt", whenText(m.at)) : T("syncNever") }));
+      el.appendChild(svgBtn("btn-quiet btn-sm", ICONS.refresh, T("syncNow"), { "data-k": "sync-now", disabled: siapBusy, onclick: function () {
+        siapSync().then(function (res) { announce(res === "ok" ? T("syncDone") : siapErrText(res)); });
+      } }));
+    }
+    if (keepK) { var b = el.querySelector('[data-k="' + keepK + '"]'); if (b && !b.disabled) b.focus(); }
   }
   function siapErrText(code) {
     return code === "key" ? T("siapErrKey") : code === "nokey" ? T("siapErrNoKey") : code === "old" ? T("siapErrOld") : T("siapErrNet");
@@ -3464,6 +3628,7 @@
   window.addEventListener("storage", function (e) {
     if (e.key !== KEY && e.key !== ARCHIVE_KEY && e.key !== ROTA_KEY && e.key !== CONTACTS_KEY) return;
     if (document.querySelector("dialog[open]:not(#rotaDlg)")) return;   // do not pull the data out from under an open form
+    siapMeta = null;   // the other tab saved its own sync state with its data
     loadAll();
     renderContactOptions();
     renderAll();
@@ -3580,9 +3745,13 @@
   if (authOn()) { var ses = authSession(); if (ses) unlockApp(ses); else lockApp(""); }
   checkAuto(0);
   document.addEventListener("visibilitychange", function () { if (!document.hidden) checkAuto(5 * 60000); });
-  // Siap links: read what the PICs did when the planner comes back to the front, and every 10 minutes while open
-  document.addEventListener("visibilitychange", function () { if (!document.hidden && Date.now() - sm().at > 2 * 60000) siapSoon(300); });
-  setInterval(function () { if (!document.hidden) siapSoon(0); }, 10 * 60000);
+  // Shared list and Siap links: check when the planner comes back to the front, and every minute while it is open
+  // (not while someone types in an open form, so nothing changes under their fingers)
+  function syncIfStale() { if (!document.hidden && Date.now() - sm().at > 20000) siapSoon(300); }
+  document.addEventListener("visibilitychange", syncIfStale);
+  window.addEventListener("focus", syncIfStale);
+  window.addEventListener("online", function () { siapSoon(300); });
+  setInterval(function () { if (!document.hidden && !document.querySelector("dialog[open]")) siapSoon(0); }, SYNC_EVERY);
 
   // ?demo=1 loads the example (only when there are no tasks, so real data is never replaced).
   // ?pakej=lmo (the old Last Man Out task pack) is no longer used and is ignored.

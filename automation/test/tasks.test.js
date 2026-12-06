@@ -67,7 +67,7 @@ test("first sync creates the Tugasan tab and writes each valid task as plain tex
   assert.deepEqual(res.tasks.tA, { st: "open" });
   const t = table(gas);
   assert.deepEqual(t[0], ["ID", "Tugasan", "PIC", "Emel PIC", "Tarikh akhir", "Mesyuarat", "Dimaklumkan", "Pautan dihantar", "Status", "Siap pada",
-    "Catatan PIC", "Peringatan", "Amaran KJ", "Susulan KJ", "Kumpulan", "Kod", "Dikemas kini"]);
+    "Catatan PIC", "Peringatan", "Amaran KJ", "Susulan KJ", "Kumpulan", "Kod", "Dikemas kini", "Oleh", "Dipadam", "Versi", "Segerak", "Data planner"]);
   assert.equal(t.length, 3);
   const a = rowOf(gas, "tA");
   assert.equal(a["Status"], "Belum siap");
@@ -355,4 +355,123 @@ test("Kunci planner: creates the key once, shows the one-tap setup link; NO make
   assert.equal(g3.store.TASK_KEY, k3);
   const g4 = setup({ gas: { noUi: true } });
   assert.equal(g4.ctx.taskKeyMenu(), null, "not callable from the web page");
+});
+
+/* ---------------- Shared list (v2): the four planner accounts see the same tasks ---------------- */
+
+// A planner task as the planner keeps it (data) and the columns the Sheet shows
+function full(o) {
+  const d = Object.assign({ id: "sA", text: "Sediakan minit mesyuarat", q: "delegate", origin: "delegate", done: false, created: at("2026-12-07T08:00:00"),
+    date: "2026-12-10", who: "Pensyarah Ujian 1", src: "Mesyuarat Jabatan Bil. 5/2026" }, o || {});
+  return { id: d.id, code: d.code || "", text: d.text, who: d.who, email: "ujian1@example.com", date: d.date, src: d.src, grp: "",
+    notified: d.notifiedAt || 0, linked: d.linkAt || 0, done: d.done, mod: d.mod, data: d };
+}
+const sync2 = (gas, user, since, tasks, gone) => post(gas, { app: "jppp-tasks", v: 2, key: KEY, user, since: since || 0, tasks: tasks || [], gone: gone || [] });
+const byIdOf = (res) => Object.fromEntries(res.rows.map((r) => [r.id, r]));
+
+test("v2: a task added by one account (not sent yet, no code) reaches the other account with all its data", () => {
+  const gas = setup();
+  const a = sync2(gas, "iffah", 0, [full({ mod: at("2026-12-07T08:30:00") })]);
+  assert.equal(a.ok, true);
+  assert.equal(a.v, 2);
+  assert.equal(a.srv, at("2026-12-07T09:00:00"));
+  const row = rowOf(gas, "sA");
+  assert.equal(row["Oleh"], "iffah");
+  assert.equal(row["Status"], "Belum siap");
+  assert.equal(row["Kod"], "");
+  assert.equal(JSON.parse(row["Data planner"]).text, "Sediakan minit mesyuarat");
+  // another account, first sync (since 0): gets every row
+  gas.setNow("2026-12-07T09:05:00+08:00");
+  const b = sync2(gas, "hafizi", 0, []);
+  assert.deepEqual(b.rows.map((r) => r.id), ["sA"]);
+  assert.equal(b.rows[0].data.who, "Pensyarah Ujian 1");
+  assert.equal(b.rows[0].mod, at("2026-12-07T08:30:00"));
+  assert.equal(b.rows[0].by, "iffah");
+  assert.deepEqual(b.tasks.sA, { st: "open" });
+  // nothing changed since: nothing comes back
+  const c = sync2(gas, "hafizi", b.srv + 1, []);
+  assert.deepEqual(c.rows, []);
+  // no PIC reminder or KJ alert for a task that was never sent with a link
+  gas.setNow("2026-12-14T09:00:00+08:00");
+  assert.equal(gas.ctx.tasksDaily_({ dry: true }).plan.remind.length, 0);
+  assert.equal(gas.ctx.tasksDaily_({ dry: true }).plan.kj.length, 0);
+});
+
+test("v2: the newest change wins; an older change is ignored and the newer row is sent back", () => {
+  const gas = setup();
+  sync2(gas, "iffah", 0, [full({ mod: at("2026-12-07T08:30:00") })]);
+  const first = sync2(gas, "hafizi", 0, []);
+  gas.setNow("2026-12-07T09:10:00+08:00");
+  sync2(gas, "hafizi", first.srv, [full({ text: "Sediakan minit mesyuarat (draf 2)", mod: at("2026-12-07T09:09:00") })]);
+  assert.equal(rowOf(gas, "sA")["Tugasan"], "Sediakan minit mesyuarat (draf 2)");
+  assert.equal(rowOf(gas, "sA")["Oleh"], "hafizi");
+  // Iffah's phone was offline and sends an older edit
+  gas.setNow("2026-12-07T09:20:00+08:00");
+  const late = sync2(gas, "iffah", first.srv, [full({ text: "Teks lama", mod: at("2026-12-07T08:45:00") })]);
+  assert.equal(rowOf(gas, "sA")["Tugasan"], "Sediakan minit mesyuarat (draf 2)", "older edit ignored");
+  assert.equal(byIdOf(late).sA.data.text, "Sediakan minit mesyuarat (draf 2)", "the newer task comes back");
+  assert.equal(byIdOf(late).sA.mod, at("2026-12-07T09:09:00"));
+});
+
+test("v2: a deletion reaches every account; the done record stays; a later edit brings the task back", () => {
+  const gas = setup();
+  sync2(gas, "iffah", 0, [full({ mod: at("2026-12-07T08:30:00"), code: CODE_A, linkAt: at("2026-12-07T08:30:00"), notifiedAt: at("2026-12-07T08:30:00") }),
+    full({ id: "sB", text: "Tugasan siap", done: true, doneAt: at("2026-12-07T08:40:00"), mod: at("2026-12-07T08:40:00") })]);
+  const h0 = sync2(gas, "hafizi", 0, []);
+  gas.setNow("2026-12-07T10:00:00+08:00");
+  const d = sync2(gas, "iffah", h0.srv, [], [{ id: "sA", mod: at("2026-12-07T09:59:00") }, { id: "sB", mod: at("2026-12-07T09:59:00") }]);
+  assert.equal(d.ok, true);
+  const a = rowOf(gas, "sA"), b = rowOf(gas, "sB");
+  assert.equal(a["Status"], "Dibatalkan", "open task: cancelled, so no reminder");
+  assert.equal(a["Dipadam"], "2026-12-07 10:00");
+  assert.equal(a["Data planner"], "");
+  assert.equal(b["Status"], "Siap (SU)", "finished task keeps its record");
+  assert.equal(b["Dipadam"], "2026-12-07 10:00");
+  // the PIC's link now says the task was cancelled
+  assert.match(page(gas, { task: "sA", k: CODE_A }), /dibatalkan/);
+  // the other account learns it on its next sync
+  gas.setNow("2026-12-07T10:01:00+08:00");
+  const h1 = sync2(gas, "hafizi", h0.srv, []);
+  assert.deepEqual(h1.rows.map((r) => [r.id, r.del === true]).sort(), [["sA", true], ["sB", true]]);
+  assert.equal(h1.rows[0].data, undefined);
+  // a deletion older than the last edit does nothing; an edit newer than the deletion brings the task back
+  sync2(gas, "hafizi", h1.srv, [full({ id: "sA", text: "Dihidupkan semula", mod: at("2026-12-07T10:01:00"), code: CODE_A })]);
+  assert.equal(rowOf(gas, "sA")["Status"], "Belum siap");
+  assert.equal(rowOf(gas, "sA")["Dipadam"], "");
+  sync2(gas, "iffah", h1.srv, [], [{ id: "sA", mod: at("2026-12-07T09:30:00") }]);
+  assert.equal(rowOf(gas, "sA")["Dipadam"], "", "stale deletion ignored");
+});
+
+test("v2: a PIC's Siap and the daily reminder reach every account on the next sync", () => {
+  const gas = setup();
+  const t = full({ mod: at("2026-12-07T08:30:00"), code: CODE_A, linkAt: at("2026-12-07T08:30:00"), notifiedAt: at("2026-12-07T08:30:00"), date: "2026-12-09" });
+  const s0 = sync2(gas, "iffah", 0, [t]);
+  gas.setNow("2026-12-08T07:05:00+08:00");
+  gas.ctx.tasksDaily_({});
+  assert.equal(rowOf(gas, "sA")["Peringatan"], "2026-12-08 07:05");
+  const s1 = sync2(gas, "hafizi", s0.srv, []);
+  assert.equal(s1.tasks.sA.rem, "2026-12-08 07:05");
+  gas.setNow("2026-12-08T15:20:00+08:00");
+  assert.equal(gas.ctx.confirmTask("sA", CODE_A, "Minit telah diedarkan.").ok, true);
+  const s2 = sync2(gas, "afiqah", s1.srv, []);
+  assert.deepEqual(s2.tasks.sA, { st: "done", at: "2026-12-08 15:20", note: "Minit telah diedarkan.", rem: "2026-12-08 07:05" });
+});
+
+test("v2: rows from before the shared list come as columns; a planner with an older version still syncs", () => {
+  const gas = setup();
+  sync(gas, [task()]);                       // v1 planner
+  const r = sync2(gas, "hafizi", 0, []);
+  assert.equal(r.rows[0].id, "tA");
+  assert.equal(r.rows[0].data, undefined);
+  assert.equal(r.rows[0].cols.text, "Sediakan laporan audit MQS");
+  assert.equal(r.rows[0].cols.linked, "2026-12-07 10:00");
+  assert.equal(r.rows[0].mod, 0);
+  // a v2 task with bad data is skipped; v1 still needs a code
+  const bad = sync2(gas, "hafizi", 0, [Object.assign(full({ id: "sX", mod: at("2026-12-07T08:00:00") }), { data: { id: "lain" } }),
+    Object.assign(full({ id: "sY" }), { mod: "x" })]);
+  assert.equal(bad.ok, true);
+  assert.equal(rowOf(gas, "sX"), null);
+  assert.equal(rowOf(gas, "sY"), null);
+  const v1 = sync(gas, [task({ id: "tN", code: "" })]);
+  assert.deepEqual(Object.keys(v1.tasks), []);
 });

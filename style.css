@@ -132,6 +132,9 @@ main:focus { outline: none; }
 .page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; }
 .page-date { color: var(--muted); font-size: 14.5px; font-weight: 600; }
 h1 { font-size: 34px; line-height: 1.1; }
+.sync-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin: 10px 4px 0; }
+.sync-text { margin: 0; color: var(--muted); font-size: 14px; font-weight: 600; }
+.sync-err { color: var(--amber-fg); }
 .headline { margin-top: 14px; background: var(--surface); border-radius: 18px; box-shadow: var(--shadow); padding: 16px 18px; display: flex; gap: 14px; align-items: center; }
 .headline .big { font: 800 20px/1.3 var(--font-display); }
 .headline .sub { color: var(--muted); font-size: 15px; margin-top: 2px; }

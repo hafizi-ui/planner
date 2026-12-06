@@ -1753,11 +1753,14 @@ var TASK_SHEET = "Tugasan";
 var TASK_COLS = [
   ["id", "ID"], ["text", "Tugasan"], ["who", "PIC"], ["email", "Emel PIC"], ["date", "Tarikh akhir"], ["src", "Mesyuarat"],
   ["notified", "Dimaklumkan"], ["linked", "Pautan dihantar"], ["status", "Status"], ["doneAt", "Siap pada"], ["note", "Catatan PIC"],
-  ["rem", "Peringatan"], ["kj", "Amaran KJ"], ["kjLate", "Susulan KJ"], ["grp", "Kumpulan"], ["code", "Kod"], ["upd", "Dikemas kini"]
+  ["rem", "Peringatan"], ["kj", "Amaran KJ"], ["kjLate", "Susulan KJ"], ["grp", "Kumpulan"], ["code", "Kod"], ["upd", "Dikemas kini"],
+  // Shared list (v2): the change time from the planner, who changed it, deleted, the Sheet's own change time, the whole task
+  ["by", "Oleh"], ["del", "Dipadam"], ["mod", "Versi"], ["srv", "Segerak"], ["data", "Data planner"]
 ];
 var TASK_ST = { open: "Belum siap", done: "Siap", su: "Siap (SU)", gone: "Dibatalkan" };
 var TASK_ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
 var TASK_MAX = 500;            // tasks in one sync
+var TASK_DATA_MAX = 20000;     // characters of one task's planner data (a cell holds 50,000)
 var TASK_NOTE_MIN = 3;
 var TASK_NOTE_MAX = 1000;
 var TASK_INVALID = "Pautan ini tidak sah atau tugasan telah dipadam. Sila hubungi Setiausaha Jabatan.";
@@ -1838,20 +1841,25 @@ function taskSync_(body) {
   if (String(body.key || "") !== key) return { ok: false, error: "key" };
   var list = Array.isArray(body.tasks) ? body.tasks : [], gone = Array.isArray(body.gone) ? body.gone : [];
   if (list.length > TASK_MAX || gone.length > TASK_MAX) return { ok: false, error: "too-many" };
-  var fmt = function (ms) { return stampOf_(new Date(ms)); };
+  var v2 = body.v === 2, fmt = function (ms) { return stampOf_(new Date(ms)); };
   var inc = [], seen = {};
   list.forEach(function (t) {
-    var c = cleanTaskIn_(t, fmt);
+    var c = cleanTaskIn_(t, fmt, v2);
     if (c && !seen[c.id]) { seen[c.id] = true; inc.push(c); }
   });
-  gone = gone.map(function (x) { return String(x); }).filter(function (id) { return TASK_ID_RE.test(id) && !seen[id]; });
+  if (v2) {
+    gone = gone.map(function (g) { return g && typeof g === "object" ? { id: String(g.id), mod: Number(g.mod) } : null; })
+      .filter(function (g) { return g && TASK_ID_RE.test(g.id) && validMs_(g.mod) && !seen[g.id]; });
+  } else gone = gone.map(function (x) { return String(x); }).filter(function (id) { return TASK_ID_RE.test(id) && !seen[id]; });
+  var user = /^[a-z]{2,20}$/.test(String(body.user || "")) ? String(body.user) : "", since = validMs_(Number(body.since)) ? Number(body.since) : 0;
   var lock = LockService.getScriptLock();
   try { lock.waitLock(20000); } catch (e) { return { ok: false, error: "busy" }; }
   try {
-    var stamp = stampOf_(now_()), sh = taskSheet_(SpreadsheetApp.getActiveSpreadsheet());
+    var now = now_(), stamp = stampOf_(now), sh = taskSheet_(SpreadsheetApp.getActiveSpreadsheet());
     var tb = parseTaskTable_(sh.getDataRange().getDisplayValues());
-    var m = mergeTasks_(tb.rows, inc, gone, stamp);
+    var m = v2 ? mergeTasks2_(tb.rows, inc, gone, stamp, now.getTime(), user, since) : mergeTasks_(tb.rows, inc, gone, stamp);
     if (m.added || m.changed || tb.missing) writeTaskTable_(sh, tb, tb.rows);
+    if (v2) return { ok: true, app: "jppp-tasks", v: 2, now: stamp, srv: now.getTime(), tasks: m.reply, rows: m.rows };
     return { ok: true, app: "jppp-tasks", v: 1, now: stamp, tasks: m.reply };
   } finally {
     lock.releaseLock();
@@ -1891,6 +1899,7 @@ function confirmTask(id, k, note) {
     o.doneAt = stamp;
     o.note = note;
     o.upd = stamp;
+    o.srv = String(now.getTime());   // every planner picks this up on its next sync
     writeTaskTable_(sh, tb, tb.rows);
     var props = PropertiesService.getScriptProperties().getProperties(), c = taskContacts_(props), late = !!o.date && today > o.date;
     try {
@@ -1912,6 +1921,7 @@ function confirmTask(id, k, note) {
         if (c.su) fm.replyTo = c.su;
         MailApp.sendEmail(fm);
         o.kjLate = stamp;
+        o.srv = String(now.getTime());
         writeTaskTable_(sh, tb, tb.rows);
       } catch (e2) { Logger.log("Tugasan: susulan KJ tidak dihantar: " + errText_(e2)); }
     }
@@ -1940,7 +1950,7 @@ function tasksDaily_(opt) {
       var m = taskRemindMail_(g, today), mail = { to: g.email, subject: m.subject, body: m.body, name: CFG.SENDER_NAME };
       if (c.su) mail.replyTo = c.su;
       MailApp.sendEmail(mail);
-      g.tasks.forEach(function (o) { o.rem = stamp; o.upd = stamp; });
+      g.tasks.forEach(function (o) { o.rem = stamp; o.upd = stamp; o.srv = String(now.getTime()); });
       res.sent.push({ type: "remind", group: g });
     } catch (e) { res.errors.push({ type: "remind", group: g, message: errText_(e) }); }
   });
@@ -1954,7 +1964,7 @@ function tasksDaily_(opt) {
       if (cc.length) mail.cc = cc.join(",");
       if (c.su) mail.replyTo = c.su;
       MailApp.sendEmail(mail);
-      g.tasks.forEach(function (o) { o.kj = stamp; o.upd = stamp; });
+      g.tasks.forEach(function (o) { o.kj = stamp; o.upd = stamp; o.srv = String(now.getTime()); });
       res.sent.push({ type: "kj", group: g });
     } catch (e) { res.errors.push({ type: "kj", group: g, message: errText_(e) }); }
   });
@@ -2010,20 +2020,33 @@ function cleanNote_(v) {
 
 function msStamp_(v, fmt) { var n = Number(v); return isFinite(n) && n > 1e12 && n < 4e12 ? fmt(n) : ""; }
 
-/** One task from the planner, checked and trimmed; null if unusable. fmt: ms -> "yyyy-MM-dd HH:mm" (Malaysia). */
-function cleanTaskIn_(t, fmt) {
+function validMs_(n) { return typeof n === "number" && isFinite(n) && n > 1e12 && n < 4e12; }
+
+/**
+ * One task from the planner, checked and trimmed; null if unusable. fmt: ms -> "yyyy-MM-dd HH:mm" (Malaysia).
+ * v2 (shared list): every task comes, also one not sent yet (no code), with its change time and the whole task.
+ */
+function cleanTaskIn_(t, fmt, v2) {
   if (!t || typeof t !== "object") return null;
   var id = String(t.id == null ? "" : t.id), code = String(t.code == null ? "" : t.code);
-  if (!TASK_ID_RE.test(id) || !validCode_(code)) return null;
+  if (!TASK_ID_RE.test(id) || !(validCode_(code) || (v2 && !code))) return null;
   var text = oneLine_(t.text, 500);
   if (!text) return null;
   var email = String(t.email == null ? "" : t.email).trim().slice(0, 120), date = String(t.date == null ? "" : t.date);
-  return {
+  var c = {
     id: id, code: code, text: text, who: oneLine_(t.who, 120), email: validEmail_(email) ? email : "",
     date: /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : "", src: oneLine_(t.src, 200),
     grp: /^[A-Za-z0-9_-]{1,64}$/.test(String(t.grp || "")) ? String(t.grp) : "",
     notified: msStamp_(t.notified, fmt), linked: msStamp_(t.linked, fmt), done: t.done === true
   };
+  if (!v2) return c;
+  var d = t.data, mod = Number(t.mod);
+  if (!validMs_(mod) || !d || typeof d !== "object" || Array.isArray(d) || d.id !== id) return null;
+  c.data = JSON.stringify(d);
+  if (c.data.length > TASK_DATA_MAX) return null;
+  c.mod = mod;
+  c.dropped = d.dropped === true;
+  return c;
 }
 
 /** The tab as objects. Columns are found by header (any order); missing ones get a place after the last column. */
@@ -2057,7 +2080,7 @@ function findTask_(rows, id, k) {
 /** invalid | gone | done | open (a task the SU marked done can still get the PIC's remark). */
 function taskState_(o, today) {
   if (!o) return { state: "invalid", text: TASK_INVALID };
-  if (o.status === TASK_ST.gone) return { state: "gone", o: o, text: "Tugasan ini telah dibatalkan oleh Setiausaha Jabatan. Tiada tindakan diperlukan." };
+  if (o.status === TASK_ST.gone || (o.del && o.status !== TASK_ST.done)) return { state: "gone", o: o, text: "Tugasan ini telah dibatalkan oleh Setiausaha Jabatan. Tiada tindakan diperlukan." };
   if (o.status === TASK_ST.done) {
     return { state: "done", o: o, text: "✓ Tugasan ini sudah dilaporkan siap pada " + stampText_(o.doneAt) + ". Terima kasih." };
   }
@@ -2083,18 +2106,12 @@ function mergeTasks_(rows, incoming, gone, stamp) {
   (incoming || []).forEach(function (t) {
     var o = byId[t.id], before = o ? JSON.stringify(o) : "";
     if (!o) {
-      o = { row: 0, id: t.id, status: "", doneAt: "", note: "", rem: "", kj: "", kjLate: "", linked: "", notified: "", upd: "" };
+      o = newTaskRow_(t.id);
       rows.push(o);
       byId[t.id] = o;
       out.added++;
     }
-    o.text = t.text; o.who = t.who; o.email = t.email; o.date = t.date; o.src = t.src; o.grp = t.grp; o.code = t.code;
-    if (t.notified) o.notified = t.notified;
-    if (t.linked && !o.linked) o.linked = t.linked;
-    if (o.status !== TASK_ST.done) {
-      if (t.done) { if (o.status !== TASK_ST.su) { o.status = TASK_ST.su; o.doneAt = stamp; } }
-      else if (o.status !== TASK_ST.open) { o.status = TASK_ST.open; o.doneAt = ""; }
-    }
+    applyTaskIn_(o, t, stamp);
     if (before && JSON.stringify(o) !== before) out.changed++;
     if (!before || JSON.stringify(o) !== before) o.upd = stamp;
     out.reply[t.id] = taskReply_(o);
@@ -2103,6 +2120,70 @@ function mergeTasks_(rows, incoming, gone, stamp) {
     var o = byId[id];
     // only open tasks: a finished task removed from the planner's list keeps its record
     if (o && o.status === TASK_ST.open) { o.status = TASK_ST.gone; o.upd = stamp; out.changed++; }
+  });
+  return out;
+}
+
+function newTaskRow_(id) {
+  return { row: 0, id: id, status: "", doneAt: "", note: "", rem: "", kj: "", kjLate: "", linked: "", notified: "", upd: "" };
+}
+
+/** The planner's fields onto a row. A PIC's Siap is final; a task let go (dropped) gets no reminder or alert. */
+function applyTaskIn_(o, t, stamp) {
+  o.text = t.text; o.who = t.who; o.email = t.email; o.date = t.date; o.src = t.src; o.grp = t.grp; o.code = t.code;
+  if (t.notified) o.notified = t.notified;
+  if (t.linked && !o.linked) o.linked = t.linked;
+  if (o.status !== TASK_ST.done) {
+    if (t.done) { if (o.status !== TASK_ST.su) { o.status = TASK_ST.su; o.doneAt = stamp; } }
+    else if (t.dropped) { o.status = TASK_ST.gone; o.doneAt = ""; }
+    else if (o.status !== TASK_ST.open) { o.status = TASK_ST.open; o.doneAt = ""; }
+  }
+}
+
+function taskMod_(o) { var n = Number(o.mod); return validMs_(n) ? n : 0; }
+
+/** One row for the planner: the whole task, or (a row from before the shared list) the columns; deleted: no data. */
+function taskRowOut_(o) {
+  var r = { id: o.id, mod: taskMod_(o), by: o.by || "" };
+  if (o.del) { r.del = true; return r; }
+  var d = null;
+  if (o.data) { try { d = JSON.parse(o.data); } catch (e) { d = null; } }
+  if (d && typeof d === "object" && !Array.isArray(d) && d.id === o.id) r.data = d;
+  else r.cols = { text: o.text, who: o.who, date: o.date, src: o.src, grp: o.grp, code: o.code, notified: o.notified, linked: o.linked, status: o.status };
+  return r;
+}
+
+/**
+ * Shared list (v2): each of the planner accounts sends the tasks it changed, each with its change time (mod) and the
+ * whole task (data), and the tasks it deleted ({ id, mod }). The newest change wins, and a deletion is a change too.
+ * srv is the Sheet's own change time: the reply has every row changed since the planner's last sync (all rows when
+ * since is 0), plus the rows it sent. Returns { added, changed, reply: { id: taskReply_ }, rows: [taskRowOut_] }.
+ */
+function mergeTasks2_(rows, incoming, gone, stamp, nowMs, user, since) {
+  var byId = {}, want = {}, out = { added: 0, changed: 0, reply: {}, rows: [] }, srv = String(nowMs);
+  rows.forEach(function (o) { if (!byId[o.id]) byId[o.id] = o; });
+  (incoming || []).forEach(function (t) {
+    var o = byId[t.id];
+    want[t.id] = true;
+    if (o && (o.data || o.del) && taskMod_(o) >= t.mod) return;   // the Sheet has this change already, or a newer one
+    var before = o ? JSON.stringify(o) : "";
+    if (!o) { o = newTaskRow_(t.id); rows.push(o); byId[t.id] = o; out.added++; }
+    applyTaskIn_(o, t, stamp);
+    o.mod = String(t.mod); o.data = t.data; o.del = "";
+    if (JSON.stringify(o) !== before) { o.upd = stamp; o.srv = srv; o.by = user; if (before) out.changed++; }
+  });
+  (gone || []).forEach(function (g) {
+    var o = byId[g.id];
+    want[g.id] = true;
+    if (!o || o.del || taskMod_(o) > g.mod) return;   // unknown, deleted already, or changed again after the deletion
+    o.del = stamp; o.mod = String(g.mod); o.data = ""; o.upd = stamp; o.srv = srv; o.by = user;
+    if (o.status === TASK_ST.open) o.status = TASK_ST.gone;   // a finished task keeps its record
+    out.changed++;
+  });
+  rows.forEach(function (o) {
+    if (!want[o.id] && since > 0 && !(Number(o.srv) >= since)) return;
+    out.rows.push(taskRowOut_(o));
+    out.reply[o.id] = taskReply_(o);
   });
   return out;
 }
