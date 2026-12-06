@@ -349,21 +349,31 @@ Skrip yang sama juga menjaga **tugasan mesyuarat** (Modul 1 planner). Tiada skri
 4. Kembali ke Sheet dan muat semula halaman (Ctrl+R). Pilih **Last Man Out › Kunci planner (Tugasan)**. Kali pertama, Google mungkin meminta kebenaran: tekan **Continue** dan **Allow**.
 5. Kotak yang terbuka mengandungi butang **Aktifkan pautan Siap dalam planner**. Tekan butang itu pada komputer atau telefon yang digunakan untuk planner (selepas log masuk). Planner membuka **Lagi › Pautan Siap PIC** dan menunjukkan **Aktif · disegerak**.
    - Cara lain: salin **URL web app** dan **Kunci** dari kotak itu ke planner: **Lagi › Pautan Siap PIC › Simpan dan uji**.
-   - Ulang langkah ini pada setiap peranti planner yang menghantar tugasan kepada PIC.
+   - Ulang langkah ini pada **setiap akaun** planner (hafizi, sharifah, iffah, afiqah). Kunci yang sama untuk semua; tekan **YA** (bukan TIDAK) bila ditanya, kerana TIDAK membuat kunci baharu dan memutuskan akaun lain.
 6. Tab **Tugasan** dicipta sendiri dalam Sheet. Jangan ubah lajur **ID** dan **Kod**; lajur lain boleh dibaca, dan anda boleh menambah lajur sendiri di sebelah kanan.
 
-### 12.3 Uji dengan selamat
+### 12.3 Senarai tugasan dikongsi antara akaun
+
+Sejak versi ini, semua tugasan mesyuarat dalam planner (bukan hanya yang sudah dihantar) dikongsi melalui tab **Tugasan** yang sama, supaya keempat-empat akaun nampak senarai yang sama.
+
+- Tugasan yang ditambah, diubah atau dipadam dalam mana-mana akaun sampai ke akaun lain dalam masa seminit (planner segerak setiap minit selagi dibuka, dan bila anda kembali ke app).
+- Jika dua akaun mengubah tugasan yang sama, **perubahan terbaru menang**.
+- Tugasan yang dipadam di satu akaun hilang di akaun lain. Tugasan yang sudah siap kekal dalam rekod Sheet.
+- Butang **Semak sekarang** di bawah tajuk Mesyuarat menyegerak dengan serta-merta. Tulisan di bawahnya menunjukkan bila senarai kali terakhir dikemas kini.
+- Jika tulisan itu menunjukkan **Skrip versi lama**, skrip dalam Sheet belum di-deploy seperti langkah 12.2 nombor 2 dan 3. Senarai dikongsi tidak berfungsi sehingga itu dibuat.
+
+### 12.4 Uji dengan selamat
 
 - **Last Man Out › Uji tanpa hantar**, tulis tarikh esok: kotak itu menyenaraikan peringatan dan amaran tugasan yang **akan** dihantar. Tiada apa-apa dihantar.
 - Hantar satu tugasan ujian kepada diri sendiri dari planner, buka pautan dalam mesej, tulis catatan dan tekan **Hantar: Tugasan siap**. Dalam beberapa minit (atau tekan **Segerak sekarang** dalam Lagi › Pautan Siap PIC), tugasan itu ditanda Siap dalam planner bersama catatan anda.
 
-### 12.4 Masalah lazim (Pautan Siap)
+### 12.5 Masalah lazim (Pautan Siap)
 
 | Mesej dalam planner | Apa perlu dibuat |
 |---|---|
 | *Kunci salah* | Kunci telah ditukar dalam Sheet. Pilih Last Man Out › Kunci planner (Tugasan) › **YES**, dan tekan butang Aktifkan semula. |
 | *Skrip belum ada kunci* | Langkah 12.2 nombor 4 belum dibuat. |
-| *Skrip versi lama* | Langkah 12.2 nombor 2 dan 3 belum dibuat (kod baharu belum di-deploy sebagai versi baharu). |
+| *Skrip versi lama* | Langkah 12.2 nombor 2 dan 3 belum dibuat (kod baharu belum di-deploy sebagai versi baharu). Senarai dikongsi juga tidak berfungsi sehingga itu. |
 | *Skrip tidak dapat dihubungi* | Tiada internet, atau URL web app salah. Semak URL dalam Pautan Siap PIC. |
 | PIC melihat *"Pautan ini tidak sah"* | Tugasan dipadam dalam planner, atau planner belum menyegerak (tunggu seminit dan buka pautan semula). |
 | Mahu berhenti menggunakan pautan Siap | Planner › Lagi › Pautan Siap PIC › Tetapan › **Matikan**. Mesej selepas itu tidak lagi disertakan pautan. |
@@ -375,7 +385,7 @@ Skrip yang sama juga menjaga **tugasan mesyuarat** (Modul 1 planner). Tiada skri
 - Google Sheet ini mengandungi nama, emel dan nombor telefon staf. **Jangan kongsi** dengan orang yang tidak berkenaan.
 - **Jangan muat naik** fail CSV ahli atau CSV giliran ke GitHub atau tempat awam.
 - Planner dan skrip ini tidak menghantar data ke mana-mana pelayan lain. Emel dan jemputan dihantar daripada akaun pentadbir terus kepada PIC bertugas, SU dan (untuk amaran) Ketua Jabatan sahaja.
-- Jika Pautan Siap PIC diaktifkan, planner menyalin tugasan yang dihantar dengan pautan (teks tugasan, nama dan emel PIC, tarikh akhir, nama mesyuarat) ke tab **Tugasan** dalam Sheet ini sahaja. Catatan PIC disimpan di situ dan dihantar kepada SU.
+- Jika Pautan Siap PIC diaktifkan, planner menyalin tugasan mesyuarat (teks tugasan, nama dan emel PIC, tarikh akhir, nama mesyuarat, serta status) ke tab **Tugasan** dalam Sheet ini sahaja. Tugasan ini dikongsi antara akaun planner jabatan. Catatan PIC disimpan di situ dan dihantar kepada SU.
 - **Kunci planner** membolehkan sesiapa menghantar tugasan ke Sheet ini. Jangan kongsi kunci itu atau pautan Aktifkan; jika terdedah, buat kunci baharu (Kunci planner (Tugasan) › **NO**).
 - Adalah baik untuk memaklumkan staf bahawa emel kerja dan No. WhatsApp mereka digunakan untuk peringatan giliran Last Man Out.
 - Halaman butang Selesai hanya memaparkan nama PIC kepada orang yang memegang pautan peribadi dengan kod yang betul. Jangan kongsi pautan PIC lain.
