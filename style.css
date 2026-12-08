@@ -564,3 +564,6 @@ body.locked > :not(.auth-gate) { display: none !important; }
 /* How-to list in More (Cara guna planner) */
 .guide-list { margin: 0; padding-left: 1.35em; line-height: 1.55; }
 .guide-list li + li { margin-top: 0.5em; }
+
+/* Running numbers on tasks and duty rows */
+.row-num { color: var(--muted); font-weight: 700; font-variant-numeric: tabular-nums; }

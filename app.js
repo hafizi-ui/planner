@@ -1197,7 +1197,7 @@
     hl.appendChild(h("span", { class: "headline-ico " + cls, html: icon }));
     hl.appendChild(h("div", null, [h("p", { class: "big", text: big }), sub.length ? h("p", { class: "sub", text: sub.join(" · ") }) : null]));
   }
-  function rowEl(t, inPic) {
+  function rowEl(t, inPic, num) {
     var st = stage(t), late = isLate(t), meta = [], pills = [];
     if (!inPic) meta.push(h("span", { class: "who", text: t.who || T("noPic") }));
     if (t.date && st !== "done") meta.push(h("span", { class: "mi", html: ICONS.calS + escapeHtml(dueText(t.date)) }));
@@ -1212,9 +1212,10 @@
     if (gn > 1) pills.push(pill("grey", T("grpPill", gn), ICONS.person));
     if (inPic) pills.push(st === "unsent" ? pill("grey", T("gUnsent")) : st === "waiting" ? pill("amber", T("gWaiting")) :
       st === "knows" ? pill("green", T("knows"), ICONS.check) : pill("green", T("gDone"), ICONS.check));
-    var label = t.text + ", " + (t.who || T("noPic")) + (late ? ", " + T("lateN", lateDays(t)).toLowerCase() : "") + (st === "done" ? ", " + T("gDone").toLowerCase() : "");
+    var label = (num ? num + ". " : "") + t.text + ", " + (t.who || T("noPic")) + (late ? ", " + T("lateN", lateDays(t)).toLowerCase() : "") + (st === "done" ? ", " + T("gDone").toLowerCase() : "");
     var isArch = archive.indexOf(t) >= 0;   // done long ago in the earlier version: shown, not opened
-    var inner = [h("span", { class: "row-title", text: t.text }), h("span", { class: "row-meta" }, meta.concat(pills))];
+    var titleKids = num ? [h("span", { class: "row-num", "aria-hidden": "true", text: num + "." }), document.createTextNode(" " + t.text)] : [document.createTextNode(t.text)];
+    var inner = [h("span", { class: "row-title" }, titleKids), h("span", { class: "row-meta" }, meta.concat(pills))];
     var main = isArch ? h("div", { class: "row-main" }, inner)
       : h("button", { class: "row-main", type: "button", "data-k": (inPic ? "prow-" : "row-") + t.id, "aria-label": label,
         onclick: function (e) { if (inPic) { var ret = closeSheet("dlgPic", true); openTask(t.id, ret); } else openTask(t.id, e.currentTarget); } }, inner);
@@ -1233,7 +1234,7 @@
   function renderHome() {
     var root = $("groups"), a = document.activeElement;
     var keepK = a && $("view-mesyuarat").contains(a) ? a.getAttribute("data-k") : null;
-    var by = byStage();
+    var by = byStage(), n = 0;   // one running number over the groups, so each task has its own number
     renderHeadline(by);
     root.textContent = "";
     var any = tasks.length || by.done.length;
@@ -1251,7 +1252,7 @@
         h("span", { class: "dot dot-" + g.dot, "aria-hidden": "true" }), document.createTextNode(T(g.title) + " "),
         h("span", { class: "count", text: String(list.length), "aria-label": T("nTasks", list.length) })
       ]);
-      var ul = h("ul", { class: "list" }, list.map(function (t) { return rowEl(t, false); }));
+      var ul = h("ul", { class: "list" }, list.map(function (t) { return rowEl(t, false, ++n); }));
       if (g.key === "done") {
         var det = h("details", { class: "group", open: !!meta.doneOpen }, [
           h("summary", { class: "group-head", "data-k": "done-sum" }, [title, h("span", { class: "chev", html: ICONS.chev })]),
@@ -3039,6 +3040,14 @@
     return h("section", { class: "card card-auto" + (autoDown() ? " card-act" : ""), "aria-label": T("autoAria") }, [h("ul", { class: "checks" }, [li])]);
   }
 
+  // Puts 1., 2., ... in front of the name of each row of a list (only the list's own rows)
+  function numberRows(ul, sel) {
+    Array.prototype.forEach.call(ul.children, function (li, i) {
+      var t = li.querySelector(sel);
+      if (t) t.insertBefore(h("span", { class: "row-num", "aria-hidden": "true", text: (i + 1) + ". " }), t.firstChild);
+    });
+    return ul;
+  }
   function renderLmoTab() {
     var root = $("lmoBody"), today = todayISO(), now = new Date(), hhmm = pad2(now.getHours()) + ":" + pad2(now.getMinutes());
     var a = document.activeElement, keepK = a && root.contains(a) ? a.getAttribute("data-k") : null;
@@ -3057,7 +3066,7 @@
     if (due.length || pend.length) {
       root.appendChild(h("section", { class: "card card-act", "aria-labelledby": "lmoNeed" }, [
         h("h2", { class: "section-title", id: "lmoNeed", text: T("lmoNeedAct") }),
-        h("ul", { class: "m-list" }, due.map(function (d) { return dueRow(d); }).concat(pend.map(function (p) { return kjRow(p, function (msg) { renderAll(); if (msg) announce(msg); }); })))
+        numberRows(h("ul", { class: "m-list" }, due.map(function (d) { return dueRow(d); }).concat(pend.map(function (p) { return kjRow(p, function (msg) { renderAll(); if (msg) announce(msg); }); }))), ".m-task")
       ]));
     }
     // 2. This week (or the next turn)
@@ -3096,11 +3105,11 @@
     var later = rota.entries.filter(function (x) { return x.start > (e ? e.end : today); }).slice(0, 3);
     root.appendChild(h("section", { class: "card", "aria-labelledby": "lmoNext" }, [
       h("h2", { class: "section-title", id: "lmoNext", text: T("lmoUpcoming") }),
-      later.length ? h("ul", { class: "upnext" }, later.map(function (x) {
+      later.length ? numberRows(h("ul", { class: "upnext" }, later.map(function (x) {
         var right = x.off ? T("pHoliday") : rota.gas ? T("lmoEmailAuto", shortDay(addDays(x.start, -2))) : T("lmoEmailOn", shortDay(addDays(x.start, -2)));
         return h("li", null, [h("span", null, [h("strong", { text: x.off ? T("pHoliday") : personName(x) || T("rNoPerson") }), h("br"), h("span", { class: "muted", text: lmoRange(x) })]),
           h("span", { class: "muted ta-r", text: x.off ? "" : right })]);
-      })) : h("p", { class: "muted", text: T("lmoNoMore") })
+      })), "strong") : h("p", { class: "muted", text: T("lmoNoMore") })
     ]));
     root.appendChild(h("div", { class: "btn-row mt" }, [manage,
       svgBtn("", ICONS.print, T("rPrintRoster"), { "data-k": "lmo-print", onclick: function () { printRota("roster"); } }),
