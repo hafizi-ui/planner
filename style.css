@@ -567,3 +567,6 @@ body.locked > :not(.auth-gate) { display: none !important; }
 
 /* Running numbers on tasks and duty rows */
 .row-num { color: var(--muted); font-weight: 700; font-variant-numeric: tabular-nums; }
+
+/* App install row: the steps shown when the browser has no install prompt */
+.install-help { margin: 0; padding: 0 16px 14px 56px; font-size: 14px; line-height: 1.5; color: var(--muted); }

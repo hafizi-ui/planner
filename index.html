@@ -24,7 +24,7 @@
 
   <link rel="preload" href="fonts/bricolage-grotesque.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fonts/plus-jakarta-sans.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="style.css?v=26">
+  <link rel="stylesheet" href="style.css?v=27">
 </head>
 <body>
   <a class="skip" href="#main" data-i18n="skip">Skip to content</a>
@@ -175,9 +175,10 @@
       <div class="menu-group">
         <h2 id="mg4" data-i18n="mApp">App</h2>
         <ul class="menu-list" aria-labelledby="mg4">
-          <li id="installItem" hidden><button class="menu-item" type="button" id="installBtn">
+          <li id="installItem"><button class="menu-item" type="button" id="installBtn" aria-controls="installHelp">
             <span class="mi-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M12 7v7M9 11l3 3 3-3"/></svg></span>
-            <span class="mi-txt"><span data-i18n="install">Install app</span><span class="mi-sub" data-i18n="mInstallSub">Open it from your home screen</span></span></button></li>
+            <span class="mi-txt"><span data-i18n="install">Install app</span><span class="mi-sub" data-i18n="mInstallSub">Open it from your home screen</span></span></button>
+            <p class="install-help" id="installHelp" data-i18n="installHelp" hidden></p></li>
           <li><a class="menu-item" id="guideLink" href="https://github.com/hafizi-ui/planner/blob/main/automation/PANDUAN.md" target="_blank" rel="noopener">
             <span class="mi-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17h.01"/></svg></span>
             <span class="mi-txt"><span data-i18n="mGuide">Guide</span><span class="mi-sub" data-i18n="mGuideSub">Last Man Out automation, in Bahasa Melayu</span></span></a></li>
@@ -322,7 +323,7 @@
   <!-- Filled only while printing the Last Man Out roster or checklist -->
   <div id="printArea"></div>
 
-  <script src="app.js?v=26"></script>
+  <script src="app.js?v=27"></script>
   <script>if("serviceWorker" in navigator&&location.protocol!=="file:"){addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){});});}</script>
 </body>
 </html>

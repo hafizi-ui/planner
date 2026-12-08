@@ -192,6 +192,7 @@
       mBackupLoad: "Restore a backup", mBackupLoadSub: "From another phone or an old backup",
       mDisplay: "Display", mLang: "Language", mTheme: "Theme", themeLight: "Light", themeDark: "Dark", themeAuto: "Auto",
       mApp: "App", install: "Install app", mInstallSub: "Open it from your home screen",
+      installHelp: "iPhone or iPad: open in Safari, tap Share, then Add to Home Screen. Android (Chrome): tap the ⋮ menu, then Install app or Add to Home screen. Computer (Chrome or Edge): click the install icon in the address bar.",
       mGuide: "Guide", mGuideSub: "Last Man Out automation, in Bahasa Melayu",
       foot: "Everything stays on this device. Nothing is sent anywhere. Use Save a backup to keep a copy.",
       backupSaved: "Backup file downloaded. Keep it in Google Drive or email it to yourself.",
@@ -498,6 +499,7 @@
       mBackupLoad: "Pulihkan sandaran", mBackupLoadSub: "Dari telefon lain atau sandaran lama",
       mDisplay: "Paparan", mLang: "Bahasa", mTheme: "Tema", themeLight: "Cerah", themeDark: "Gelap", themeAuto: "Auto",
       mApp: "Aplikasi", install: "Pasang aplikasi", mInstallSub: "Buka terus dari skrin utama",
+      installHelp: "iPhone atau iPad: buka dalam Safari, tekan Kongsi, kemudian Tambah ke Skrin Utama. Android (Chrome): tekan menu ⋮, kemudian Pasang aplikasi atau Tambah ke skrin utama. Komputer (Chrome atau Edge): klik ikon pasang di bar alamat.",
       mGuide: "Panduan", mGuideSub: "Automasi Last Man Out, dalam Bahasa Melayu",
       foot: "Semua data kekal dalam peranti ini. Tiada apa-apa dihantar keluar. Guna Simpan sandaran untuk menyimpan salinan.",
       backupSaved: "Fail sandaran dimuat turun. Simpan di Google Drive atau emel kepada diri sendiri.",
@@ -3692,17 +3694,20 @@
     reader.readAsText(file);
   });
 
+  // The App row is always there. With the browser's install prompt it installs at once; otherwise it shows the steps.
   var installEvt = null;
+  var installed = (window.matchMedia && matchMedia("(display-mode: standalone)").matches) || window.navigator.standalone === true;
+  if (installed) $("installItem").hidden = true;
   window.addEventListener("beforeinstallprompt", function (e) {
     e.preventDefault();
     installEvt = e;
-    $("installItem").hidden = false;
   });
+  window.addEventListener("appinstalled", function () { installEvt = null; $("installItem").hidden = true; });
   $("installBtn").addEventListener("click", function () {
-    if (!installEvt) return;
-    installEvt.prompt();
-    installEvt = null;
-    $("installItem").hidden = true;
+    if (installEvt) { var ev = installEvt; installEvt = null; ev.prompt(); return; }
+    var help = $("installHelp");
+    help.hidden = !help.hidden;
+    $("installBtn").setAttribute("aria-expanded", String(!help.hidden));
   });
 
   /* ================================================================
