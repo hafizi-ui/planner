@@ -560,3 +560,7 @@ body.locked > :not(.auth-gate) { display: none !important; }
 .siap-form .btn-row { margin-top: 8px; }
 .siap-card .hint { margin: 6px 0; }
 .siap-msg:empty { display: none; }
+
+/* How-to list in More (Cara guna planner) */
+.guide-list { margin: 0; padding-left: 1.35em; line-height: 1.55; }
+.guide-list li + li { margin-top: 0.5em; }
