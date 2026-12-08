@@ -1780,6 +1780,7 @@ function taskKeyMenu() {
   if (!key) {
     key = Utilities.getUuid().replace(/-/g, "") + Utilities.getUuid().replace(/-/g, "").slice(0, 8);
     store.setProperty("TASK_KEY", key);
+    dropWraps_(store);   // the accounts' copies hold the old key: each one is made again at the next sign-in
     fresh = true;
   }
   taskSheet_(SpreadsheetApp.getActiveSpreadsheet());
@@ -1820,12 +1821,12 @@ function taskSheet_(ss) {
   return sh;
 }
 
-/** Planner -> Sheet (POST, text/plain JSON). Never reveals anything without the key. */
+/** Planner -> Sheet (POST, text/plain JSON). Without the key it gives only an account's locked copy of the key (wrap-get). */
 function doPost(e) {
   var out;
   try {
     var body = JSON.parse(String((e && e.postData && e.postData.contents) || "{}"));
-    out = body && body.app === "jppp-tasks" ? taskSync_(body) : { ok: false, error: "bad-request" };
+    out = !body || body.app !== "jppp-tasks" ? { ok: false, error: "bad-request" } : body.op === "wrap-get" ? wrapGet_(body) : taskSync_(body);
   } catch (err) {
     Logger.log("Tugasan doPost: " + errText_(err));
     out = { ok: false, error: "bad-request" };
@@ -1851,7 +1852,7 @@ function taskSync_(body) {
     gone = gone.map(function (g) { return g && typeof g === "object" ? { id: String(g.id), mod: Number(g.mod) } : null; })
       .filter(function (g) { return g && TASK_ID_RE.test(g.id) && validMs_(g.mod) && !seen[g.id]; });
   } else gone = gone.map(function (x) { return String(x); }).filter(function (id) { return TASK_ID_RE.test(id) && !seen[id]; });
-  var user = /^[a-z]{2,20}$/.test(String(body.user || "")) ? String(body.user) : "", since = validMs_(Number(body.since)) ? Number(body.since) : 0;
+  var user = cleanUser_(body.user), since = validMs_(Number(body.since)) ? Number(body.since) : 0;
   var lock = LockService.getScriptLock();
   try { lock.waitLock(20000); } catch (e) { return { ok: false, error: "busy" }; }
   try {
@@ -1859,11 +1860,97 @@ function taskSync_(body) {
     var tb = parseTaskTable_(sh.getDataRange().getDisplayValues());
     var m = v2 ? mergeTasks2_(tb.rows, inc, gone, stamp, now.getTime(), user, since) : mergeTasks_(tb.rows, inc, gone, stamp);
     if (m.added || m.changed || tb.missing) writeTaskTable_(sh, tb, tb.rows);
-    if (v2) return { ok: true, app: "jppp-tasks", v: 2, now: stamp, srv: now.getTime(), tasks: m.reply, rows: m.rows };
-    return { ok: true, app: "jppp-tasks", v: 1, now: stamp, tasks: m.reply };
+    if (!v2) return { ok: true, app: "jppp-tasks", v: 1, now: stamp, tasks: m.reply };
+    var out = { ok: true, app: "jppp-tasks", v: 2, now: stamp, srv: now.getTime(), tasks: m.reply, rows: m.rows };
+    if (user && validWrap_(body.wrap)) { store.setProperty("WRAP_" + user, JSON.stringify(cleanWrap_(body.wrap))); out.wrapped = true; }
+    var p = planSync_(store, body, user);
+    out.planAt = p.at;
+    if (p.doc) out.plan = { at: p.at, by: p.by, doc: p.doc };
+    return out;
   } finally {
     lock.releaseLock();
   }
+}
+
+/* ----------------------------------------------------------------
+   Each planner account on any device (no setup link per device).
+   1. The account's copy of the key: at sign-in on a device that has the key, the planner locks the key with the
+      account's password (AES-GCM, key from PBKDF2, in the browser) and sends the locked copy with its sync (WRAP_<user>).
+      On a new device the planner asks for that copy (wrap-get, no key needed) and opens it with the password just typed.
+      The Sheet never sees a password or an open copy; a locked copy is as hard to open as the sign-in itself.
+      A new key (menu Kunci planner > TIDAK) removes every copy.
+   2. The planner's shared settings: the Last Man Out rota and the staff list ("plan"), one document, newest change
+      wins. Kept in Script Properties in pieces (PLAN_META, PLAN_0..), so nothing extra shows in the Sheet.
+   ---------------------------------------------------------------- */
+var PLAN_CHUNK = 8000, PLAN_MAX = 200000, PLAN_PARTS = 40;
+function cleanUser_(u) { return /^[a-z]{2,20}$/.test(String(u || "")) ? String(u) : ""; }
+function validWrap_(w) {
+  return !!(w && typeof w === "object" && w.v === 1 && typeof w.iv === "string" && /^[A-Za-z0-9+/]{16}$/.test(w.iv) &&
+    typeof w.ct === "string" && /^[A-Za-z0-9+/]{24,400}={0,2}$/.test(w.ct));
+}
+function cleanWrap_(w) { return { v: 1, iv: w.iv, ct: w.ct }; }
+
+/** A new device asks for its account's locked copy of the key. Gives nothing else. */
+function wrapGet_(body) {
+  var user = cleanUser_(body.user);
+  if (!user) return { ok: false, error: "bad-request" };
+  var store = PropertiesService.getScriptProperties();
+  if (!store.getProperty("TASK_KEY")) return { ok: false, error: "no-key" };
+  var w = null;
+  try { w = JSON.parse(store.getProperty("WRAP_" + user) || "null"); } catch (e) { w = null; }
+  return { ok: true, app: "jppp-tasks", op: "wrap-get", wrap: validWrap_(w) ? cleanWrap_(w) : null };
+}
+function dropWraps_(store) {
+  Object.keys(store.getProperties()).forEach(function (k) { if (/^WRAP_/.test(k)) store.deleteProperty(k); });
+}
+
+function planMeta_(store) {
+  var m = null;
+  try { m = JSON.parse(store.getProperty("PLAN_META") || "null"); } catch (e) { m = null; }
+  return m && validMs_(Number(m.at)) && m.n >= 1 && m.n <= PLAN_PARTS ? { at: Number(m.at), n: m.n, by: cleanUser_(m.by) } : { at: 0, n: 0, by: "" };
+}
+function planRead_(store, meta) {
+  var s = "";
+  for (var i = 0; i < meta.n; i++) {
+    var c = store.getProperty("PLAN_" + i);
+    if (c == null) return null;
+    s += c;
+  }
+  try { var d = JSON.parse(s); return d && typeof d === "object" ? d : null; } catch (e) { return null; }
+}
+// Only ASCII in the stored text (\u escapes), so each piece stays under the 9 KB limit of a property
+function planText_(doc) {
+  return JSON.stringify(doc).replace(/[\u007f-￿]/g, function (c) { return "\\u" + ("000" + c.charCodeAt(0).toString(16)).slice(-4); });
+}
+function planWrite_(store, at, by, text) {
+  var n = Math.max(1, Math.ceil(text.length / PLAN_CHUNK));
+  for (var i = 0; i < n; i++) store.setProperty("PLAN_" + i, text.slice(i * PLAN_CHUNK, (i + 1) * PLAN_CHUNK));
+  store.setProperty("PLAN_META", JSON.stringify({ at: at, n: n, by: by }));
+  for (var j = n; j < PLAN_PARTS && store.getProperty("PLAN_" + j) != null; j++) store.deleteProperty("PLAN_" + j);
+}
+function validPlan_(p) {
+  return !!(p && typeof p === "object" && validMs_(Number(p.at)) && p.doc && typeof p.doc === "object" && !Array.isArray(p.doc) &&
+    p.doc.rota && typeof p.doc.rota === "object" && !Array.isArray(p.doc.rota) && Array.isArray(p.doc.contacts));
+}
+/**
+ * The planner sends its settings (plan: { at, doc }) when they changed, and the version it has (planAt).
+ * A newer version replaces the Sheet's; an older one is ignored. Returns the Sheet's version (at), and the
+ * document itself only when the planner does not have it yet.
+ */
+function planSync_(store, body, user) {
+  var meta = planMeta_(store), took = false;
+  if (validPlan_(body.plan) && Number(body.plan.at) > meta.at) {
+    var text = planText_(body.plan.doc);
+    if (text.length <= PLAN_MAX) {
+      planWrite_(store, Number(body.plan.at), user, text);
+      meta = { at: Number(body.plan.at), n: Math.ceil(text.length / PLAN_CHUNK) || 1, by: user };
+      took = true;
+    }
+  }
+  var has = validMs_(Number(body.planAt)) ? Number(body.planAt) : 0;
+  if (!meta.at || took || meta.at <= has) return { at: meta.at };
+  var doc = planRead_(store, meta);
+  return doc ? { at: meta.at, by: meta.by, doc: doc } : { at: 0 };
 }
 
 /** Opening a PIC's Siap link. Read-only. */

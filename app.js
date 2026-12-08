@@ -247,6 +247,8 @@
       picDoneToast: function (n) { return n === 1 ? "1 task reported done by its PIC." : n + " tasks reported done by their PICs."; },
       mSiap: "Siap links for PICs",
       syncLocal: "Tasks are kept on this device only. Connect the Sheet key below to share them with the other accounts.",
+      syncLinking: "Connecting this device to the shared list…",
+      syncNoCopy: "This account cannot connect by itself yet. Sign in to it once on a device that is already connected, or open the setup link from the Sheet.",
       syncSetup: "Set up sharing", syncBusy: "Updating…", syncAt: function (w) { return "Updated: " + w; }, syncNever: "Not updated yet",
       syncNow: "Check now", syncDone: "The list is up to date.",
       syncIn: function (n) { return n === 1 ? "1 task updated from another account." : n + " tasks updated from other accounts."; },
@@ -542,6 +544,8 @@
       picDoneToast: function (n) { return n + " tugasan dilaporkan siap oleh PIC."; },
       mSiap: "Pautan Siap PIC",
       syncLocal: "Tugasan disimpan dalam peranti ini sahaja. Sambungkan kunci Sheet di bawah untuk kongsi dengan akaun lain.",
+      syncLinking: "Menyambungkan peranti ini kepada senarai bersama…",
+      syncNoCopy: "Akaun ini belum boleh bersambung sendiri. Log masuk sekali dengan akaun ini pada peranti yang sudah bersambung, atau buka pautan persediaan daripada Sheet.",
       syncSetup: "Sediakan perkongsian", syncBusy: "Sedang kemas kini…", syncAt: function (w) { return "Dikemas kini: " + w; }, syncNever: "Belum dikemas kini",
       syncNow: "Semak sekarang", syncDone: "Senarai sudah dikemas kini.",
       syncIn: function (n) { return n === 1 ? "1 tugasan dikemas kini daripada akaun lain." : n + " tugasan dikemas kini daripada akaun lain."; },
@@ -836,6 +840,7 @@
   function saveContacts() {
     if (!writeJSON(CONTACTS_KEY, contacts)) showToast(T("saveFail"), false);
     renderContactOptions();
+    siapSoon();
   }
   function renderContactOptions() {
     var dl = document.getElementById("contactList");
@@ -2207,6 +2212,7 @@
     if (changed) rota.changedAt = Date.now();
     sortEntries(rota.entries);
     if (!writeJSON(ROTA_KEY, rota)) showToast(T("saveFail"), false);
+    siapSoon();   // the other accounts get the change
   }
   // Backup import: take the incoming rota if this device has none; otherwise this device wins,
   // except that a notice sent on either device counts as sent
@@ -3101,6 +3107,10 @@
      Nothing is sent while the key is empty.
      ================================================================ */
   var TASK_ID_RE = /^[A-Za-z0-9_-]{1,64}$/, SIAP_KEY = "eisenhower-planner:siap";
+  // The department's Sheet (its web app). Every device uses it, so signing in is enough: see accountLink below.
+  var DEFAULT_WEBAPP = "https://script.google.com/macros/s/AKfycbz9qi9Rqgmu0VXqi7Jf26rIG4hlYrPhw273KiwKBDnN7r0FPfH5kuEVU3Q5LotVGilyYw/exec";
+  var WRAP_KEY = "eisenhower-planner:wrap";   // { user: fingerprint of the key whose locked copy the Sheet has }
+  var authWrap = null, wrapBusy = false, wrapState = "", wrapTried = 0;   // authWrap: { u, key } for this sign-in only, never stored
   var SYNC_EVERY = 60000, SYNC_BATCH = 300;
   var siapMeta = null, siapTimer = null, siapRun = null, siapBusy = false, applyingRemote = false;
   function siapOn() { return !!(rota && rota.webUrl && rota.taskKey); }
@@ -3123,7 +3133,11 @@
       return out;
     }
     siapMeta = { v: 2, at: num(m.at), err: typeof m.err === "string" ? m.err.slice(0, 20) : "", since: v2 ? num(m.since) : 0,
-      sent: map(m.sent, function (x) { return num(x) > 0; }), sig: map(m.sig, function (x) { return typeof x === "string" && x.length < 24; }), gone: [] };
+      sent: map(m.sent, function (x) { return num(x) > 0; }), sig: map(m.sig, function (x) { return typeof x === "string" && x.length < 24; }), gone: [],
+      // planAt: version of the shared settings (rota, staff list) this device has; planSig: their fingerprint then;
+      // planNone: the Sheet has none yet; off: sharing was turned off on this device (no automatic connecting)
+      planAt: v2 ? num(m.planAt) : 0, planSig: v2 && typeof m.planSig === "string" && m.planSig.length < 24 ? m.planSig : "",
+      planNone: v2 && m.planNone === true, off: m.off === true };
     (Array.isArray(m.gone) ? m.gone : []).forEach(function (g) {
       if (okId(g)) siapMeta.gone.push({ id: g, mod: now });
       else if (g && okId(g.id) && num(g.mod)) siapMeta.gone.push({ id: g.id, mod: num(g.mod) });
@@ -3181,14 +3195,19 @@
   }
   function siapPayload() {
     var m = sm(), list = dirtyTasks().sort(function (a, b) { return (b.mod || 0) - (a.mod || 0); }).slice(0, SYNC_BATCH);
-    return { app: "jppp-tasks", v: 2, key: rota.taskKey, user: authUser ? authUser.u : "", since: m.since, gone: m.gone.slice(0, SYNC_BATCH),
+    var doc = planDoc(), body = { app: "jppp-tasks", v: 2, key: rota.taskKey, user: authUser ? authUser.u : "", since: m.since, gone: m.gone.slice(0, SYNC_BATCH), planAt: m.planAt,
       tasks: list.map(function (t) {
         var c = contactFor(t.who);
         return { id: t.id, code: t.code || "", text: t.text, who: c ? c.name : t.who, email: c && c.email ? c.email : "", date: t.date,
           src: t.src || "", grp: t.grp || "", notified: t.notifiedAt || 0, linked: t.linkAt || 0, done: !!t.done, mod: t.mod, data: t };
       }) };
+    // The shared settings go up when they changed here; never before this device has had the Sheet's own (an empty
+    // new device must not replace the real rota), and an empty one only replaces a version this device had.
+    if (sigOf(doc) !== m.planSig && (m.planAt > 0 || (m.planNone && !planEmpty(doc)))) body.plan = { at: Math.max(Date.now(), m.planAt + 1), doc: doc };
+    return body;
   }
   function siapSoon(ms) {
+    if (!siapOn() && authWrap && authUser) { fetchWrap(false); return; }
     if (!siapOn() || !authUser) return;
     clearTimeout(siapTimer);
     siapTimer = setTimeout(function () { siapSync(); }, ms == null ? 4000 : ms);
@@ -3199,11 +3218,17 @@
     if (siapRun) return siapRun.then(function () { return siapSync(); });
     clearTimeout(siapTimer);
     save(true);   // gives every changed task its change time before it is sent
-    var body = siapPayload(), m = sm();
+    var body = null, m = sm(), wrapFor = needWrap() ? rota.taskKey : "";
     siapBusy = true;
     renderSyncLine();
-    siapRun = fetch(rota.webUrl, { method: "POST", body: JSON.stringify(body), headers: { "Content-Type": "text/plain;charset=utf-8" },
-      credentials: "omit", redirect: "follow", cache: "no-store" })
+    // At sign-in on a device that has the key: the account's locked copy of it goes up with this sync
+    siapRun = (wrapFor ? wrapTaskKey(authWrap.key, wrapFor).catch(function () { return null; }) : Promise.resolve(null))
+      .then(function (w) {
+        body = siapPayload();
+        if (w) body.wrap = w;
+        return fetch(rota.webUrl, { method: "POST", body: JSON.stringify(body), headers: { "Content-Type": "text/plain;charset=utf-8" },
+          credentials: "omit", redirect: "follow", cache: "no-store" });
+      })
       .then(function (r) { if (!r.ok) throw new Error("net"); return r.text(); })
       .then(function (txt) {
         var j = null;
@@ -3220,21 +3245,155 @@
         body.gone.forEach(function (g) { sentGone[g.id + "|" + g.mod] = true; });
         m.gone = m.gone.filter(function (g) { return !sentGone[g.id + "|" + g.mod]; });
         if (num(j.srv)) m.since = j.srv;
+        if (body.wrap && j.wrapped === true) markWrapped(body.user, wrapFor);
+        // Shared settings: ours were kept, or the Sheet has none yet, or it sent a newer version
+        if (body.plan && num(j.planAt) === body.plan.at) { m.planAt = body.plan.at; m.planSig = sigOf(body.plan.doc); m.planNone = false; }
+        if (j.planAt === 0) m.planNone = true;
         saveSiapMeta();
         var n = applyRows(j.rows);
         siapApply(j.tasks || {});
+        var gotPlan = j.plan ? applyPlan(j.plan) : false;
         if (n) announce(T("syncIn", n));
-        if (dirtyTasks().length || m.gone.length) siapSoon(500);   // more than one batch: the rest go straight after
+        var planNext = j.planAt === 0 && !body.plan && !planEmpty(planDoc());   // the Sheet has no rota yet: ours goes next
+        if (dirtyTasks().length || m.gone.length || gotPlan === "merged" || planNext) siapSoon(500);   // more to send: straight after
         return "ok";
       })
       .catch(function (e) {
         m.err = /^(key|nokey|old)$/.test(e && e.message) ? e.message : "net";
         saveSiapMeta();
+        if (m.err === "key" && authWrap) fetchWrap(true);   // the key changed: this account may have a copy of the new one
         return m.err;
       })
       .then(function (res) { siapRun = null; siapBusy = false; renderSyncLine(); if (view === "lagi") renderSiapBox(); return res; });
     return siapRun;
   }
+  /* ---------- Shared settings: the Last Man Out rota and the staff list, the same on every account ---------- */
+  // The example people ("Cuba dengan contoh") stay on the device that loaded them
+  function sampleContact(c) { return /@example\.com$/i.test(c.email || "") || /^60120000\d{3}$/.test(c.phone || ""); }
+  function planDoc() {
+    var r = {};
+    Object.keys(rota).forEach(function (k) { if (k !== "webUrl" && k !== "taskKey") r[k] = rota[k]; });
+    return { rota: r, contacts: contacts.filter(function (c) { return !sampleContact(c); }) };
+  }
+  // The first version in the Sheet must come from a device that has a rota (so a new device never sets the rules)
+  function planEmpty(d) { return !d.rota.entries.length; }
+  // A newer version from the Sheet replaces this device's rota and staff list. What only this device knew is kept:
+  // notices it sent and days it marked (always), and, the first time, its own people and rota weeks that do not clash.
+  // Returns false (not applied: a form is open, it comes again next time), true, or "merged" (something to send back).
+  function applyPlan(p) {
+    var d = p && p.doc, m = sm();
+    if (!d || typeof d !== "object" || !d.rota || typeof d.rota !== "object" || !Array.isArray(d.contacts) || !num(p.at)) return false;
+    if (document.querySelector("dialog[open]")) return false;
+    var first = !m.planAt, oldRota = rota, oldContacts = contacts;
+    var inc = normRota(d.rota);
+    inc.webUrl = oldRota.webUrl; inc.taskKey = oldRota.taskKey;
+    inc.exportedAt = oldRota.exportedAt;   // "export again" is about this device only
+    inc.changedAt = Math.max(num(oldRota.changedAt), num(inc.changedAt));
+    rota = inc;
+    contacts = cleanContacts(d.contacts);
+    var before = sigOf(planDoc());
+    m.planAt = num(p.at); m.planSig = before; m.planNone = false;
+    var byId = Object.create(null);
+    rota.entries.forEach(function (e) { byId[e.id] = e; });
+    oldRota.entries.forEach(function (x) {
+      var e = byId[x.id];
+      if (e) {
+        CHS.forEach(function (ch) { e.sent[ch] = Math.max(num(e.sent[ch]), num(x.sent[ch])); });
+        Object.keys(x.days).forEach(function (day) {
+          var a = e.days[day] || {}, b = x.days[day], o = {};
+          if (Math.max(num(a.ok), num(b.ok))) o.ok = Math.max(num(a.ok), num(b.ok));
+          if (Math.max(num(a.kj), num(b.kj))) o.kj = Math.max(num(a.kj), num(b.kj));
+          if (a.off || b.off) o.off = true;
+          e.days[day] = o;
+        });
+      } else if (first && !rota.entries.some(function (y) { return overlaps(x, y); })) rota.entries.push(x);
+    });
+    oldContacts.forEach(function (c) { if ((first || sampleContact(c)) && !contactFor(c.name)) contacts.push(c); });
+    sortEntries(rota.entries);
+    writeJSON(ROTA_KEY, rota);
+    writeJSON(CONTACTS_KEY, contacts);
+    saveSiapMeta();
+    renderContactOptions();
+    renderAll();
+    return sigOf(planDoc()) !== before ? "merged" : true;
+  }
+
+  /* ---------- Each account on any device: the account's locked copy of the Sheet key ---------- */
+  // Made at sign-in from the password (never stored): PBKDF2 with a salt of its own, then AES-GCM
+  function wrapKeyFor(rec, pass) {
+    var enc = new TextEncoder();
+    return crypto.subtle.digest("SHA-256", enc.encode("jppp-wrap|" + rec.u + "|" + rec.s)).then(function (salt) {
+      return crypto.subtle.importKey("raw", enc.encode(pass), "PBKDF2", false, ["deriveKey"]).then(function (base) {
+        return crypto.subtle.deriveKey({ name: "PBKDF2", hash: "SHA-256", salt: salt, iterations: AUTH_ITER }, base,
+          { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+      });
+    });
+  }
+  function b64(buf) { var s = ""; new Uint8Array(buf).forEach(function (b) { s += String.fromCharCode(b); }); return btoa(s); }
+  function unb64(s) { var bin = atob(s), a = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i); return a; }
+  function wrapTaskKey(aes, key) {
+    var iv = crypto.getRandomValues(new Uint8Array(12));
+    return crypto.subtle.encrypt({ name: "AES-GCM", iv: iv }, aes, new TextEncoder().encode(key)).then(function (ct) { return { v: 1, iv: b64(iv), ct: b64(ct) }; });
+  }
+  function unwrapTaskKey(aes, w) {
+    return crypto.subtle.decrypt({ name: "AES-GCM", iv: unb64(w.iv) }, aes, unb64(w.ct)).then(function (pt) { return new TextDecoder().decode(pt); });
+  }
+  function keyFp(k) { return sigOf(String(k || "")); }
+  function needWrap() {
+    if (!authWrap || !authUser || authWrap.u !== authUser.u || !rota.taskKey) return false;
+    return readJSON(WRAP_KEY, {})[authWrap.u] !== keyFp(rota.taskKey);
+  }
+  function markWrapped(u, k) {
+    var w = readJSON(WRAP_KEY, {});
+    w = w && typeof w === "object" ? w : {};
+    w[u] = keyFp(k);
+    writeJSON(WRAP_KEY, w);
+  }
+  // A device without the key (or with an old one: force) asks the Sheet for this account's copy and opens it
+  function fetchWrap(force) {
+    if (wrapBusy || !authWrap || !authUser || !rota.webUrl || !window.fetch || sm().off) return;
+    if (rota.taskKey && !force) return;
+    if (!force && Date.now() - wrapTried < 30000) return;   // at most every 30 seconds
+    wrapBusy = true; wrapTried = Date.now();
+    var u = authWrap.u, aes = authWrap.key, had = rota.taskKey;
+    if (!had) { wrapState = "busy"; renderSyncLine(); }
+    fetch(rota.webUrl, { method: "POST", body: JSON.stringify({ app: "jppp-tasks", op: "wrap-get", user: u }),
+      headers: { "Content-Type": "text/plain;charset=utf-8" }, credentials: "omit", redirect: "follow", cache: "no-store" })
+      .then(function (r) { if (!r.ok) throw new Error("net"); return r.json(); })
+      .then(function (j) {
+        if (!j || j.ok !== true || j.op !== "wrap-get") throw new Error("net");
+        if (!j.wrap) return "none";
+        return unwrapTaskKey(aes, j.wrap).then(function (k) {
+          if (!TKEY_RE.test(k)) return "none";
+          if (!authUser || authUser.u !== u || rota.taskKey !== had || k === had) return k === had ? "same" : "none";
+          rota.taskKey = k;
+          writeJSON(ROTA_KEY, rota);
+          markWrapped(u, k);
+          return "ok";
+        }, function () { return "none"; });   // made with an earlier password
+      })
+      .catch(function () { return "net"; })
+      .then(function (res) {
+        wrapBusy = false;
+        wrapState = res === "ok" || res === "same" ? "" : res;
+        if (res === "ok") { var m = sm(); m.err = ""; saveSiapMeta(); siapSoon(0); }
+        renderSyncLine();
+        if (view === "lagi") renderSiapBox();
+      });
+  }
+  // After signing in with the password: use the department's Sheet, and either put this account's copy of the key
+  // there (this device has the key: it goes with the next sync) or take it from there (a new device)
+  function accountLink(rec, pass) {
+    if (!window.crypto || !crypto.subtle || !window.fetch || !window.TextEncoder) return;
+    if (!rota.webUrl) { rota.webUrl = DEFAULT_WEBAPP; writeJSON(ROTA_KEY, rota); }
+    wrapKeyFor(rec, pass).then(function (aes) {
+      if (!authUser || authUser.u !== rec.u) return;
+      authWrap = { u: rec.u, key: aes };
+      wrapTried = 0;
+      if (siapOn()) siapSoon(300); else fetchWrap(false);
+    }).catch(function () {});
+  }
+
   // A row from before the shared list (columns only): an open task, so the other accounts see it too
   function fromCols(r) {
     var c = r.cols && typeof r.cols === "object" ? r.cols : null;
@@ -3329,8 +3488,10 @@
     el.textContent = "";
     el.hidden = authOn() && !authUser;
     if (el.hidden) return;
-    if (!siapOn()) {
-      el.appendChild(h("p", { class: "sync-text", text: T("syncLocal") }));
+    if (!siapOn() && wrapState === "busy") {
+      el.appendChild(h("p", { class: "sync-text", role: "status", text: T("syncLinking") }));
+    } else if (!siapOn()) {
+      el.appendChild(h("p", { class: "sync-text", role: "status", text: T(wrapState === "none" ? "syncNoCopy" : "syncLocal") }));
       el.appendChild(h("button", { class: "btn btn-quiet btn-sm", type: "button", "data-k": "sync-setup", text: T("syncSetup"), onclick: function () {
         showView("lagi");
         var f = $("siapUrl");
@@ -3370,6 +3531,7 @@
     if (!WEBAPP_RE.test(u) || !TKEY_RE.test(k)) { toast(T("siapBadKey")); return; }
     var changed = u !== rota.webUrl;
     rota.webUrl = u; rota.taskKey = k;
+    sm().off = false; saveSiapMeta();
     saveRota(changed);
     showView("lagi");
     toast(T("siapFromLink"));
@@ -3393,7 +3555,7 @@
       autocapitalize: "off", "aria-describedby": "siapKeyHint" });
     var btns = [h("button", { class: "btn btn-primary btn-sm", type: "submit", "data-k": "siap-save", text: T("siapSave") })];
     if (on) btns.push(h("button", { class: "btn btn-quiet btn-sm danger-text", type: "button", "data-k": "siap-off", text: T("siapOffBtn"), onclick: function () {
-      rota.taskKey = ""; saveRota(false); renderSiapBox(); siapSay(T("siapOffDone")); var b = document.querySelector('[data-k="siap-save"]'); if (b) b.focus();
+      rota.taskKey = ""; sm().off = true; saveSiapMeta(); saveRota(false); renderSiapBox(); siapSay(T("siapOffDone")); var b = document.querySelector('[data-k="siap-save"]'); if (b) b.focus();
     } }));
     var form = h("form", { class: "siap-form", novalidate: true }, [
       h("label", { class: "r-field", for: "siapUrl" }, [h("span", { text: T("siapUrl") })]), urlIn,
@@ -3408,6 +3570,7 @@
       if (!TKEY_RE.test(k)) { siapSay(T("siapBadKey")); keyIn.focus(); return; }
       var changed = u !== rota.webUrl;
       rota.webUrl = u; rota.taskKey = k;
+      sm().off = false; saveSiapMeta();
       saveRota(changed);
       siapTest("siap-save");
     });
@@ -3686,7 +3849,7 @@
   }
   function setAuthErr(m) { $("authErr").textContent = m || ""; $("authErr").hidden = !m; }
   function lockApp(msg) {
-    authUser = null;
+    authUser = null; authWrap = null; wrapState = "";
     document.body.classList.add("locked");
     $("authGate").hidden = false;
     $("authGroup").hidden = true;
@@ -3724,6 +3887,7 @@
       var a = { u: rec.u, exp: Date.now() + AUTH_DAYS * DAY };
       writeJSON(AUTH_KEY, a);
       unlockApp(a);
+      accountLink(rec, pass);
       $("authP").value = "";
       announce(T("authWelcome", rec.u));
       restoreFocus(null);

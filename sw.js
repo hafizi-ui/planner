@@ -2,7 +2,7 @@
    the saved copy is used when offline or when the network takes longer than 4 seconds.
    Whenever you upload new files: change CACHE here AND the ?v= number on app.js and style.css in index.html
    (same number), so browsers that kept the old files in memory fetch the new ones. */
-const CACHE = "planner-v23";
+const CACHE = "planner-v24";
 const SHELL = [
   "./", "./index.html", "./style.css", "./app.js", "./manifest.json",
   "./icon.svg", "./icon-192.png", "./icon-180.png",
